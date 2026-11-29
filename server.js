@@ -14,12 +14,12 @@ app.set('trust proxy', 1);
 app.use(cors());
 app.use(express.json({ limit: '5mb' }));
 app.use(express.urlencoded({ extended: true }));
-app.use(express.static(__dirname));
+app.use(express.static(path.join(__dirname, 'public')));
 
 const PORT = process.env.PORT || 10000;
 const APP_URL = (process.env.APP_URL || '').replace(/\/+$/, '');
 const JWT_SECRET = process.env.JWT_SECRET || 'KINGMD-WEBSITE-SESSION-SECRET-2026-7d87fd1b740f3cc5f7be31b5253852c5';
-const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
+const DATA_DIR = process.env.DATA_DIR || (process.env.VERCEL ? path.join('/tmp', 'king-md-data') : path.join(__dirname, 'data'));
 const USERS_FILE = path.join(DATA_DIR, 'users.json');
 const BOTS_FILE = path.join(DATA_DIR, 'bots.json');
 const PAIR_BRIDGE_KEY = process.env.PAIR_BRIDGE_KEY || 'KINGMD-PAIR-BRIDGE-2026-25d149ee52d161be9b76029bda1267b7';
@@ -739,10 +739,12 @@ app.get('/api/auth/:provider/start', (req, res) => {
 
 app.get('/api/auth/:provider/callback', async (req, res) => {
   const provider = String(req.params.provider || '').toLowerCase();
-  const fail = msg => res.redirect('/?authError=' + encodeURIComponent(msg));
+  let returnPath = '/';
+  const fail = msg => res.redirect(returnPath + '?authError=' + encodeURIComponent(msg));
   try {
     if (!['google', 'github'].includes(provider)) return res.status(404).send('Unsupported provider');
     const st = jwt.verify(String(req.query.state || ''), SECRET);
+    returnPath = st.returnTo === 'app' ? '/app.html' : '/';
     if (st.provider !== provider) return fail('Sign-in state mismatch.');
     if (req.query.error || !req.query.code) return fail('Sign-in was cancelled.');
     const cfg = oauth(provider);
@@ -2175,20 +2177,25 @@ app.use('/api', (req, res) => res.status(404).json({ success: false, error: 'API
 // ===== FIX Cannot GET /settings / /sett =====
 // These are NOT real files, they are pages inside app.html
 app.get(['/sett', '/settings', '/setting', '/app', '/bot-panel', '/botpanel', '/manage-bot', '/managebot', '/deploy', '/premium', '/channel', '/services', '/profile', '/community'], (req, res) => {
-  res.sendFile(path.join(__dirname, 'app.html'));
+  res.sendFile(path.join(__dirname, 'public', 'app.html'));
 });
 
 app.get(['/', '/index', '/index.html'], (req, res) => {
-  res.sendFile(path.join(__dirname, 'index.html'));
+  res.sendFile(path.join(__dirname, 'public', 'index.html'));
 });
 
 // SPA fallback - any other page that is NOT /api and NOT a file -> send app.html
 app.get('*', (req, res, next) => {
   if (req.path.startsWith('/api')) return next();
   if (req.path.includes('.')) return next();
-  res.sendFile(path.join(__dirname, 'app.html'));
+  res.sendFile(path.join(__dirname, 'public', 'app.html'));
 });
 
 // ===== START =====
-app.listen(PORT, () => console.log('KING MD V4 running on ' + PORT + ' - Engine: ' + ENGINE_URL));
+if (require.main === module && !process.env.VERCEL) {
+  app.listen(PORT, () => console.log('KING MD V4 running on ' + PORT + ' - Engine: ' + ENGINE_URL));
+}
+
+// Vercel detects this exported Express application as the backend entry point.
+module.exports = app;
 // ===== KING MD V4 - FULL server.js - END =====
