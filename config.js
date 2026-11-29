@@ -20,8 +20,8 @@ module.exports = {
 
   // Leave blank to generate secure values automatically on first setup.
   // The generated PAIR_BRIDGE_KEY is also needed by the engine deployment.
-  JWT_SECRET: 'KINGMD-WEBSITE-SESSION-SECRET-2026-7d87fd1b740f3cc5f7be31b5253852c5',
-  PAIR_BRIDGE_KEY: 'KINGMD-PAIR-BRIDGE-2026-25d149ee52d161be9b76029bda1267b7'',
+  JWT_SECRET: '',
+  PAIR_BRIDGE_KEY: '1AZ8VQYoV-MwEbNJRViAXz8UrZ2r_uEiVP2ec_JFfqdoYoH2Z5_vTm0UXPk8AHsr',
 
   // Optional OAuth credentials. Leave blank if not enabling social login yet.
   GITHUB_CLIENT_ID: '',

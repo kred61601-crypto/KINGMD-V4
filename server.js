@@ -39,7 +39,7 @@ function refreshServerUrls() {
     .map(x => String(x.url).replace(/\/+$/, ''));
 }
 refreshServerUrls();
-const ENGINE_URL = ENGINE_URLS[0] || 'https://king-md-v4-a6ls.onrender.com';
+const ENGINE_URL = ENGINE_URLS[0] || '';
 function engineConfigError() { return !ENGINE_URLS.length ? 'No WhatsApp engine is configured. Set ENGINE_URL or SERVERS to your engine HTTPS URL.' : (!PAIR_BRIDGE_KEY ? 'PAIR_BRIDGE_KEY is missing on the website deployment.' : ''); }
 function saveServers() { saveJsonFile(SERVERS_FILE, SERVER_LIST); refreshServerUrls(); }
 function serverInfoForEngine(engineUrl) {
@@ -357,7 +357,7 @@ function capturePersistentState() {
     users, botRecords, servers: SERVER_LIST, botSettings, botPasswords,
     communitySettings, communityMessages, payments, channelReacts,
     pending: mapToObject(pending), onboarding: mapToObject(onboarding),
-    resetTokens: mapToObject(resetTokens), pairTokens: mapToObject(pairTokens),
+    resetTokens: mapToObject(resetTokens),
     pendingQrLinks: mapToObject(pendingQrLinks), typingUsers: mapToObject(typingUsers),
     onlineUsers: mapToObject(onlineUsers)
   };
@@ -374,7 +374,7 @@ function applyPersistentState(data) {
   if (Array.isArray(data.payments)) payments = data.payments;
   if (Array.isArray(data.channelReacts)) channelReacts = data.channelReacts;
   replaceMap(pending, data.pending); replaceMap(onboarding, data.onboarding);
-  replaceMap(resetTokens, data.resetTokens); replaceMap(pairTokens, data.pairTokens);
+  replaceMap(resetTokens, data.resetTokens);
   replaceMap(pendingQrLinks, data.pendingQrLinks); replaceMap(typingUsers, data.typingUsers);
   replaceMap(onlineUsers, data.onlineUsers);
 }
@@ -453,7 +453,6 @@ function oauth(provider) {
 const pending = new Map();
 const onboarding = new Map();
 const resetTokens = new Map();
-const pairTokens = new Map();
 const pendingQrLinks = new Map();
 
 // ===== SETTINGS + BOT PASSWORD =====
@@ -524,11 +523,33 @@ function getOrCreateBotPassword(number, ownerUser) {
 }
 
 // ===== PAIRING =====
+// Stateless, HMAC-signed short-lived tokens work across Vercel serverless
+// instances. They do not depend on Neon, filesystem state, or a process Map.
+// Account and bot persistence continues to use the existing Neon adapter.
+function createPairToken() {
+  const payload = Buffer.from(JSON.stringify({
+    exp: Date.now() + 5 * 60 * 1000,
+    nonce: crypto.randomBytes(24).toString('base64url')
+  })).toString('base64url');
+  const signature = crypto.createHmac('sha256', PAIR_BRIDGE_KEY).update(payload).digest('base64url');
+  return payload + '.' + signature;
+}
+function validPairToken(token) {
+  if (!PAIR_BRIDGE_KEY || typeof token !== 'string') return false;
+  const parts = token.split('.');
+  if (parts.length !== 2 || !parts[0] || !parts[1]) return false;
+  const expected = crypto.createHmac('sha256', PAIR_BRIDGE_KEY).update(parts[0]).digest();
+  let supplied;
+  try { supplied = Buffer.from(parts[1], 'base64url'); } catch (_) { return false; }
+  if (supplied.length !== expected.length || !crypto.timingSafeEqual(supplied, expected)) return false;
+  try {
+    const payload = JSON.parse(Buffer.from(parts[0], 'base64url').toString('utf8'));
+    return Number.isFinite(payload.exp) && payload.exp > Date.now() && typeof payload.nonce === 'string';
+  } catch (_) { return false; }
+}
 app.get('/api/pair-token', (req, res) => {
-  const token = crypto.randomBytes(24).toString('hex');
-  pairTokens.set(token, Date.now() + 5 * 60 * 1000);
-  for (const [k, expiry] of pairTokens) if (expiry < Date.now()) pairTokens.delete(k);
-  res.json({ success: true, token });
+  if (!PAIR_BRIDGE_KEY) return res.status(503).json({ success: false, error: 'Pairing security is not configured.' });
+  res.json({ success: true, token: createPairToken(), expiresIn: 300 });
 });
 
 app.post('/request-qr', async (req, res) => {
@@ -536,12 +557,9 @@ app.post('/request-qr', async (req, res) => {
   if (configError) return res.status(503).json({ success: false, code: 'ENGINE_NOT_CONFIGURED', error: configError });
   const body = req.body || {};
   const token = String(body.pairToken || '');
-  const expiry = pairTokens.get(token);
-  if (!expiry || expiry < Date.now()) {
-    pairTokens.delete(token);
-    return res.status(403).json({ success: false, error: 'Pairing request expired. Refresh and try again.' });
+  if (!validPairToken(token)) {
+    return res.status(403).json({ success: false, error: 'Pairing request expired or invalid. Refresh and try again.' });
   }
-  pairTokens.delete(token);
   const deviceId = String(body.deviceId || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 100);
   if (deviceId.length < 8) return res.status(400).json({ success: false, error: 'Invalid device session. Refresh and try again.' });
   const account = currentUser(req);
@@ -608,12 +626,9 @@ app.post('/request-pairing', async (req, res) => {
   if (configError) return res.status(503).json({ success: false, code: 'ENGINE_NOT_CONFIGURED', error: configError });
   const body = req.body || {};
   const token = String(body.pairToken || '');
-  const expiry = pairTokens.get(token);
-  if (!expiry || expiry < Date.now()) {
-    pairTokens.delete(token);
-    return res.status(403).json({ success: false, error: 'Pairing request expired. Refresh and try again.' });
+  if (!validPairToken(token)) {
+    return res.status(403).json({ success: false, error: 'Pairing request expired or invalid. Refresh and try again.' });
   }
-  pairTokens.delete(token);
   const phoneNumber = normalizePhone(body.phoneNumber || '');
   if (!/^\d{8,15}$/.test(phoneNumber)) {
     return res.status(400).json({ success: false, error: 'Enter a valid phone number with country code.' });

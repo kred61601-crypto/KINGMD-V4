@@ -4,7 +4,7 @@ module.exports = {
   ENGINE_URL: 'https://YOUR-KING-MD-ENGINE-DOMAIN',
   APP_URL: 'https://YOUR-KING-MD-PANEL.vercel.app',
   JWT_SECRET: '',
-  PAIR_BRIDGE_KEY: '',
+  PAIR_BRIDGE_KEY: 'COPY_THE_SAME_KEY_FROM_ENGINE_bridge.config.js',
   GITHUB_CLIENT_ID: '',
   GITHUB_CLIENT_SECRET: '',
   GOOGLE_CLIENT_ID: '',
