@@ -8,6 +8,7 @@ const crypto = require('crypto');
 const jwt = require('jsonwebtoken');
 const bcrypt = require('bcryptjs');
 const multer = require('multer');
+const { neon } = require('@neondatabase/serverless');
 
 const app = express();
 app.set('trust proxy', 1);
@@ -17,15 +18,15 @@ app.use(express.urlencoded({ extended: true }));
 app.use(express.static(path.join(__dirname, 'public')));
 
 const PORT = process.env.PORT || 10000;
-const APP_URL = (process.env.APP_URL || '').replace(/\/+$/, '');
-const JWT_SECRET = process.env.JWT_SECRET || 'KINGMD-WEBSITE-SESSION-SECRET-2026-7d87fd1b740f3cc5f7be31b5253852c5';
+const APP_URL = (process.env.APP_URL || (process.env.VERCEL_URL ? 'https://' + process.env.VERCEL_URL : '')).replace(/\/+$/, '');
+const JWT_SECRET = process.env.JWT_SECRET || (process.env.VERCEL ? '' : 'local-development-only-change-this-secret');
 const DATA_DIR = process.env.DATA_DIR || (process.env.VERCEL ? path.join('/tmp', 'king-md-data') : path.join(__dirname, 'data'));
 const USERS_FILE = path.join(DATA_DIR, 'users.json');
 const BOTS_FILE = path.join(DATA_DIR, 'bots.json');
-const PAIR_BRIDGE_KEY = process.env.PAIR_BRIDGE_KEY || 'KINGMD-PAIR-BRIDGE-2026-25d149ee52d161be9b76029bda1267b7';
+const PAIR_BRIDGE_KEY = process.env.PAIR_BRIDGE_KEY || (process.env.VERCEL ? '' : 'local-development-pair-bridge-key');
 fs.mkdirSync(DATA_DIR, { recursive: true });
 const SERVERS_FILE = path.join(DATA_DIR, 'servers.json');
-const DEFAULT_ENGINE_URLS = (process.env.SERVERS || process.env.ENGINE_URLS || process.env.ENGINE_URL || 'https://king-md-v4-a6ls.onrender.com')
+const DEFAULT_ENGINE_URLS = (process.env.SERVERS || process.env.ENGINE_URLS || process.env.ENGINE_URL || '')
   .split(',').map(s => s.trim().replace(/\/+$/, '')).filter(Boolean);
 let SERVER_LIST = loadJsonFile(SERVERS_FILE, null);
 if (!Array.isArray(SERVER_LIST) || !SERVER_LIST.length) {
@@ -39,6 +40,7 @@ function refreshServerUrls() {
 }
 refreshServerUrls();
 const ENGINE_URL = ENGINE_URLS[0] || 'https://king-md-v4-a6ls.onrender.com';
+function engineConfigError() { return !ENGINE_URLS.length ? 'No WhatsApp engine is configured. Set ENGINE_URL or SERVERS to your engine HTTPS URL.' : (!PAIR_BRIDGE_KEY ? 'PAIR_BRIDGE_KEY is missing on the website deployment.' : ''); }
 function saveServers() { saveJsonFile(SERVERS_FILE, SERVER_LIST); refreshServerUrls(); }
 function serverInfoForEngine(engineUrl) {
   const usedUrl = String(engineUrl || '').replace(/\/+$/, '');
@@ -148,6 +150,8 @@ function addUserNotification(user, type, title, body, meta) {
 
 // ===== ENGINE =====
 async function fetchFromEngine(base, route, options) {
+  if (!base || !/^https:\/\//i.test(String(base))) throw new Error('Invalid WhatsApp engine URL. Use the full HTTPS address.');
+  if (!PAIR_BRIDGE_KEY) throw new Error('PAIR_BRIDGE_KEY is missing on the website deployment.');
   const response = await fetch(base + route, {
     ...(options || {}),
     headers: {
@@ -328,6 +332,99 @@ function auth(req, res, next) {
   }
   next();
 }
+// ===== NEON POSTGRESQL PERSISTENCE (Vercel-safe) =====
+// The existing application uses in-memory collections throughout its feature
+// routes. This adapter hydrates those collections from Neon at the start of
+// each invocation and commits the resulting state before the response ends.
+// No writable project-directory storage is required on Vercel.
+const DATABASE_URL = process.env.DATABASE_URL || process.env.POSTGRES_URL || '';
+const neonSql = DATABASE_URL ? neon(DATABASE_URL) : null;
+const stateStoreReady = neonSql ? neonSql`
+  CREATE TABLE IF NOT EXISTS kingmd_app_state (
+    id SMALLINT PRIMARY KEY CHECK (id = 1),
+    data JSONB NOT NULL DEFAULT '{}'::jsonb,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  )
+` : Promise.resolve();
+let stateStoreWarningLogged = false;
+function mapToObject(value) { return Object.fromEntries(value instanceof Map ? value.entries() : []); }
+function replaceMap(target, value) {
+  target.clear();
+  if (value && typeof value === 'object') for (const [k, v] of Object.entries(value)) target.set(k, v);
+}
+function capturePersistentState() {
+  return {
+    users, botRecords, servers: SERVER_LIST, botSettings, botPasswords,
+    communitySettings, communityMessages, payments, channelReacts,
+    pending: mapToObject(pending), onboarding: mapToObject(onboarding),
+    resetTokens: mapToObject(resetTokens), pairTokens: mapToObject(pairTokens),
+    pendingQrLinks: mapToObject(pendingQrLinks), typingUsers: mapToObject(typingUsers),
+    onlineUsers: mapToObject(onlineUsers)
+  };
+}
+function applyPersistentState(data) {
+  if (!data || typeof data !== 'object') return;
+  if (Array.isArray(data.users)) users = data.users;
+  if (Array.isArray(data.botRecords)) botRecords = data.botRecords;
+  if (Array.isArray(data.servers)) { SERVER_LIST = data.servers; refreshServerUrls(); }
+  if (data.botSettings && typeof data.botSettings === 'object') botSettings = data.botSettings;
+  if (data.botPasswords && typeof data.botPasswords === 'object') botPasswords = data.botPasswords;
+  if (data.communitySettings && typeof data.communitySettings === 'object') communitySettings = data.communitySettings;
+  if (Array.isArray(data.communityMessages)) { communityMessages = data.communityMessages; messages = communityMessages; }
+  if (Array.isArray(data.payments)) payments = data.payments;
+  if (Array.isArray(data.channelReacts)) channelReacts = data.channelReacts;
+  replaceMap(pending, data.pending); replaceMap(onboarding, data.onboarding);
+  replaceMap(resetTokens, data.resetTokens); replaceMap(pairTokens, data.pairTokens);
+  replaceMap(pendingQrLinks, data.pendingQrLinks); replaceMap(typingUsers, data.typingUsers);
+  replaceMap(onlineUsers, data.onlineUsers);
+}
+async function loadPersistentState() {
+  await stateStoreReady;
+  const rows = await neonSql`SELECT data FROM kingmd_app_state WHERE id = 1`;
+  if (rows.length && rows[0].data) applyPersistentState(rows[0].data);
+  else {
+    const initial = JSON.stringify(capturePersistentState());
+    await neonSql`INSERT INTO kingmd_app_state (id, data) VALUES (1, ${initial}::jsonb) ON CONFLICT (id) DO NOTHING`;
+  }
+}
+let stateWriteQueue = Promise.resolve();
+function persistPersistentState() {
+  if (!neonSql) return Promise.resolve();
+  const payload = JSON.stringify(capturePersistentState());
+  stateWriteQueue = stateWriteQueue.catch(() => {}).then(async () => {
+    await neonSql`INSERT INTO kingmd_app_state (id, data, updated_at)
+      VALUES (1, ${payload}::jsonb, NOW())
+      ON CONFLICT (id) DO UPDATE SET data = EXCLUDED.data, updated_at = NOW()`;
+  });
+  return stateWriteQueue;
+}
+app.use(async (req, res, next) => {
+  if (!process.env.VERCEL) return next();
+  if (!neonSql) {
+    if (req.path === '/api/health' || req.path === '/health') return next();
+    return res.status(503).json({ success: false, error: 'Database is not configured. Add DATABASE_URL from Neon in Vercel Environment Variables.' });
+  }
+  if (!JWT_SECRET) return res.status(503).json({ success: false, error: 'JWT_SECRET is missing. Add a long random JWT_SECRET in Vercel Environment Variables.' });
+  try {
+    await loadPersistentState();
+  } catch (error) {
+    if (!stateStoreWarningLogged) { console.error('KING MD Neon database error:', error); stateStoreWarningLogged = true; }
+    return res.status(503).json({ success: false, error: 'KING MD database is unavailable. Check DATABASE_URL and Neon connectivity.' });
+  }
+  const originalEnd = res.end;
+  let committed = false;
+  res.end = function (...args) {
+    if (committed) return originalEnd.apply(this, args);
+    committed = true;
+    persistPersistentState().then(
+      () => originalEnd.apply(this, args),
+      error => { console.error('KING MD database save failed:', error); originalEnd.apply(this, args); }
+    );
+    return this;
+  };
+  next();
+});
+
 app.use(auth);
 
 function currentUser(req) {
@@ -435,6 +532,8 @@ app.get('/api/pair-token', (req, res) => {
 });
 
 app.post('/request-qr', async (req, res) => {
+  const configError = engineConfigError();
+  if (configError) return res.status(503).json({ success: false, code: 'ENGINE_NOT_CONFIGURED', error: configError });
   const body = req.body || {};
   const token = String(body.pairToken || '');
   const expiry = pairTokens.get(token);
@@ -505,6 +604,8 @@ app.get('/request-qr-status', async (req, res) => {
 });
 
 app.post('/request-pairing', async (req, res) => {
+  const configError = engineConfigError();
+  if (configError) return res.status(503).json({ success: false, code: 'ENGINE_NOT_CONFIGURED', error: configError });
   const body = req.body || {};
   const token = String(body.pairToken || '');
   const expiry = pairTokens.get(token);
@@ -613,13 +714,14 @@ app.post('/request-pairing', async (req, res) => {
       serverInfo: serverInfoForEngine(usedEngine)
     });
   } catch (error) {
-    res.status(502).json({ success: false, error: 'Pairing engine is offline.' });
+    console.error('[KING MD pairing] Engine request failed:', error && error.message || error);
+    res.status(error.status || 502).json({ success: false, code: error.code || 'ENGINE_REQUEST_FAILED', error: error.message || 'Pairing engine request failed.' });
   }
 });
 
 // ===== HEALTH =====
-app.get('/api/health', (req, res) => res.json({ status: 'ok', service: 'KING MD V4' }));
-app.get('/health', (req, res) => res.json({ status: 'ok', service: 'KING MD V4' }));
+app.get('/api/health', (req, res) => res.json({ status: 'ok', service: 'KING MD V4', deployment: process.env.VERCEL ? 'vercel' : 'node', engineConfigured: ENGINE_URLS.length > 0, bridgeKeyConfigured: Boolean(PAIR_BRIDGE_KEY), engineCount: ENGINE_URLS.length }));
+app.get('/health', (req, res) => res.json({ status: 'ok', service: 'KING MD V4', engineConfigured: ENGINE_URLS.length > 0, bridgeKeyConfigured: Boolean(PAIR_BRIDGE_KEY), engineCount: ENGINE_URLS.length }));
 
 // ===== AUTH =====
 app.post('/api/auth/register', async (req, res) => {

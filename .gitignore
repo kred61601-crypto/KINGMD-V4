@@ -4,3 +4,6 @@
 !.env.production.example
 .vercel
 node_modules
+# Private local deployment configuration — never commit credentials
+config.js
+engine.env
