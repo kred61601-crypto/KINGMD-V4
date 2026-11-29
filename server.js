@@ -8,7 +8,7 @@ const crypto = require('crypto');
 const jwt = require('jsonwebtoken');
 const bcrypt = require('bcryptjs');
 const multer = require('multer');
-const { neon } = require('@neondatabase/serverless');
+const admin = require('firebase-admin');
 
 const app = express();
 app.set('trust proxy', 1);
@@ -332,21 +332,23 @@ function auth(req, res, next) {
   }
   next();
 }
-// ===== NEON POSTGRESQL PERSISTENCE (Vercel-safe) =====
-// The existing application uses in-memory collections throughout its feature
-// routes. This adapter hydrates those collections from Neon at the start of
-// each invocation and commits the resulting state before the response ends.
-// No writable project-directory storage is required on Vercel.
-const DATABASE_URL = process.env.DATABASE_URL || process.env.POSTGRES_URL || '';
-const neonSql = DATABASE_URL ? neon(DATABASE_URL) : null;
-const stateStoreReady = neonSql ? neonSql`
-  CREATE TABLE IF NOT EXISTS kingmd_app_state (
-    id SMALLINT PRIMARY KEY CHECK (id = 1),
-    data JSONB NOT NULL DEFAULT '{}'::jsonb,
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-  )
-` : Promise.resolve();
+// ===== FIRESTORE PERSISTENCE (Vercel-safe; no Neon / DATABASE_URL) =====
+// Each application collection is stored in its own Firestore document to
+// avoid Firestore's 1 MiB per-document limit for the entire application state.
+const FIREBASE_SERVICE_ACCOUNT = process.env.FIREBASE_SERVICE_ACCOUNT || '';
+let firestore = null;
+let stateStoreReady = Promise.resolve();
 let stateStoreWarningLogged = false;
+if (FIREBASE_SERVICE_ACCOUNT) {
+  try {
+    const serviceAccount = JSON.parse(FIREBASE_SERVICE_ACCOUNT);
+    if (!admin.apps.length) admin.initializeApp({ credential: admin.credential.cert(serviceAccount) });
+    firestore = admin.firestore();
+    stateStoreReady = Promise.resolve();
+  } catch (error) {
+    stateStoreReady = Promise.reject(error);
+  }
+}
 function mapToObject(value) { return Object.fromEntries(value instanceof Map ? value.entries() : []); }
 function replaceMap(target, value) {
   target.clear();
@@ -378,38 +380,42 @@ function applyPersistentState(data) {
   replaceMap(pendingQrLinks, data.pendingQrLinks); replaceMap(typingUsers, data.typingUsers);
   replaceMap(onlineUsers, data.onlineUsers);
 }
+const STATE_DOCS = ['users','botRecords','servers','botSettings','botPasswords','communitySettings','communityMessages','payments','channelReacts','pending','onboarding','resetTokens','pendingQrLinks','typingUsers','onlineUsers'];
 async function loadPersistentState() {
+  if (!firestore) throw new Error('Firebase is not configured. Add FIREBASE_SERVICE_ACCOUNT from your Firebase service account JSON.');
   await stateStoreReady;
-  const rows = await neonSql`SELECT data FROM kingmd_app_state WHERE id = 1`;
-  if (rows.length && rows[0].data) applyPersistentState(rows[0].data);
-  else {
-    const initial = JSON.stringify(capturePersistentState());
-    await neonSql`INSERT INTO kingmd_app_state (id, data) VALUES (1, ${initial}::jsonb) ON CONFLICT (id) DO NOTHING`;
-  }
+  const snap = await firestore.collection('kingmd_app_state').get();
+  const data = {};
+  snap.forEach(doc => { data[doc.id] = doc.get('value'); });
+  if (snap.empty) {
+    const initial = capturePersistentState();
+    await persistStateObject(initial);
+    applyPersistentState(initial);
+  } else applyPersistentState(data);
+}
+async function persistStateObject(state) {
+  const batch = firestore.batch();
+  for (const key of STATE_DOCS) batch.set(firestore.collection('kingmd_app_state').doc(key), { value: state[key] ?? null, updatedAt: admin.firestore.FieldValue.serverTimestamp() });
+  await batch.commit();
 }
 let stateWriteQueue = Promise.resolve();
 function persistPersistentState() {
-  if (!neonSql) return Promise.resolve();
-  const payload = JSON.stringify(capturePersistentState());
-  stateWriteQueue = stateWriteQueue.catch(() => {}).then(async () => {
-    await neonSql`INSERT INTO kingmd_app_state (id, data, updated_at)
-      VALUES (1, ${payload}::jsonb, NOW())
-      ON CONFLICT (id) DO UPDATE SET data = EXCLUDED.data, updated_at = NOW()`;
-  });
+  if (!firestore) return Promise.reject(new Error('Firebase is not configured.'));
+  const payload = capturePersistentState();
+  stateWriteQueue = stateWriteQueue.catch(() => {}).then(() => persistStateObject(payload));
   return stateWriteQueue;
 }
 app.use(async (req, res, next) => {
   if (!process.env.VERCEL) return next();
-  if (!neonSql) {
+  if (!firestore) {
     if (req.path === '/api/health' || req.path === '/health') return next();
-    return res.status(503).json({ success: false, error: 'Database is not configured. Add DATABASE_URL from Neon in Vercel Environment Variables.' });
+    return res.status(503).json({ success: false, error: 'Account storage is not configured. Add FIREBASE_SERVICE_ACCOUNT in your private deployment config and run the setup script.' });
   }
-  if (!JWT_SECRET) return res.status(503).json({ success: false, error: 'JWT_SECRET is missing. Add a long random JWT_SECRET in Vercel Environment Variables.' });
-  try {
-    await loadPersistentState();
-  } catch (error) {
-    if (!stateStoreWarningLogged) { console.error('KING MD Neon database error:', error); stateStoreWarningLogged = true; }
-    return res.status(503).json({ success: false, error: 'KING MD database is unavailable. Check DATABASE_URL and Neon connectivity.' });
+  if (!JWT_SECRET) return res.status(503).json({ success: false, error: 'JWT_SECRET is missing. Run the KING MD setup script.' });
+  try { await loadPersistentState(); }
+  catch (error) {
+    if (!stateStoreWarningLogged) { console.error('KING MD Firestore error:', error && error.message || error); stateStoreWarningLogged = true; }
+    return res.status(503).json({ success: false, error: 'KING MD account storage is unavailable. Check Firebase service-account configuration and Firestore setup.' });
   }
   const originalEnd = res.end;
   let committed = false;
@@ -418,7 +424,7 @@ app.use(async (req, res, next) => {
     committed = true;
     persistPersistentState().then(
       () => originalEnd.apply(this, args),
-      error => { console.error('KING MD database save failed:', error); originalEnd.apply(this, args); }
+      error => { console.error('KING MD Firestore save failed:', error); originalEnd.apply(this, args); }
     );
     return this;
   };
@@ -524,8 +530,8 @@ function getOrCreateBotPassword(number, ownerUser) {
 
 // ===== PAIRING =====
 // Stateless, HMAC-signed short-lived tokens work across Vercel serverless
-// instances. They do not depend on Neon, filesystem state, or a process Map.
-// Account and bot persistence continues to use the existing Neon adapter.
+// instances. They do not depend on database state, filesystem state, or a process Map.
+// Account and bot persistence is handled by the Firestore adapter above.
 function createPairToken() {
   const payload = Buffer.from(JSON.stringify({
     exp: Date.now() + 5 * 60 * 1000,

@@ -26,10 +26,11 @@ let config;
 try { delete require.cache[require.resolve(configPath)]; config = require(configPath); }
 catch (e) { fail('Could not load config.js: ' + e.message); }
 
-const databaseUrl = String(config.DATABASE_URL || '').trim();
+const firebaseServiceAccount = String(config.FIREBASE_SERVICE_ACCOUNT || '').trim();
 const engineUrl = String(config.ENGINE_URL || '').trim().replace(/\/+$/, '');
 const appUrl = String(config.APP_URL || '').trim().replace(/\/+$/, '');
-if (isPlaceholder(databaseUrl) || !/^postgres(ql)?:\/\//i.test(databaseUrl)) fail('Put your real Neon PostgreSQL connection string in config.js → DATABASE_URL.');
+if (isPlaceholder(firebaseServiceAccount)) fail('Paste the Firebase service-account JSON into config.js → FIREBASE_SERVICE_ACCOUNT.');
+try { const sa = JSON.parse(firebaseServiceAccount); if (!sa.project_id || !sa.client_email || !sa.private_key) throw new Error('missing fields'); } catch (_) { fail('FIREBASE_SERVICE_ACCOUNT must be the complete valid Firebase service-account JSON.'); }
 if (isPlaceholder(engineUrl) || !/^https:\/\//i.test(engineUrl)) fail('Put your deployed engine HTTPS address in config.js → ENGINE_URL.');
 if (isPlaceholder(appUrl) || !/^https:\/\//i.test(appUrl)) fail('Put your Vercel website HTTPS address in config.js → APP_URL.');
 
@@ -39,7 +40,7 @@ config.PAIR_BRIDGE_KEY = String(config.PAIR_BRIDGE_KEY || '').trim() || crypto.r
 fs.writeFileSync(configPath, `/** PRIVATE — DO NOT COMMIT OR SHARE */\nmodule.exports = ${JSON.stringify(config, null, 2)};\n`, { mode: 0o600 });
 
 const values = {
-  DATABASE_URL: databaseUrl,
+  FIREBASE_SERVICE_ACCOUNT: firebaseServiceAccount,
   JWT_SECRET: config.JWT_SECRET,
   PAIR_BRIDGE_KEY: config.PAIR_BRIDGE_KEY,
   APP_URL: appUrl,
