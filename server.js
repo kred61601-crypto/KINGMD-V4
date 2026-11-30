@@ -30,7 +30,7 @@ const DATA_DIR = String(deploymentConfig.DATA_DIR || (process.env.VERCEL ? path.
 const USERS_FILE = path.join(DATA_DIR, 'users.json');
 const BOTS_FILE = path.join(DATA_DIR, 'bots.json');
 const APP_STATE_FILE = path.join(DATA_DIR, 'app-state.json');
-const PAIR_BRIDGE_KEY = String(deploymentConfig.PAIR_BRIDGE_KEY || 'KINGMD-PAIR-BRIDGE-2026-25d149ee52d161be9b76029bda1267b7');
+const PAIR_BRIDGE_KEY = String(deploymentConfig.PAIR_BRIDGE_KEY || 'KINGMD-PAIR-BRIDGE-2026-25d149ee52d161be9b76029bda1267b7').trim();
 fs.mkdirSync(DATA_DIR, { recursive: true });
 const SERVERS_FILE = path.join(DATA_DIR, 'servers.json');
 const DEFAULT_ENGINE_URLS = (deploymentConfig.SERVERS || deploymentConfig.ENGINE_URLS || deploymentConfig.ENGINE_URL || 'https://king-md-v4-a6ls.onrender.com')

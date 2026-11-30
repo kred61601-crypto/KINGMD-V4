@@ -9,5 +9,5 @@ module.exports = {
   "GITHUB_CLIENT_SECRET": "",
   "GOOGLE_CLIENT_ID": "",
   "GOOGLE_CLIENT_SECRET": "",
-  "SLOTS_PER_SERVER": 15
+  "SLOTS_PER_SERVER": 20
 };
