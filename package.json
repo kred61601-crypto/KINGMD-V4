@@ -1,6 +1,6 @@
 {
   "name": "king-md-v4",
-  "version": "1.0.1",
+  "version": "0.0.2",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
@@ -15,6 +15,7 @@
     "cors": "^2.8.5",
     "jsonwebtoken": "^9.0.2",
     "bcryptjs": "^2.4.3",
-    "multer": "^2.0.2"
+    "multer": "^2.0.2",
+    "mongodb": "^6.12.0"
   }
 }

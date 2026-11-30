@@ -8,6 +8,25 @@ const crypto = require('crypto');
 const jwt = require('jsonwebtoken');
 const bcrypt = require('bcryptjs');
 const multer = require('multer');
+const { MongoClient } = require('mongodb');
+
+const APP_VERSION = '0.0.2';
+const APP_BUILD = 2;
+let mongoClient = null, mongoDb = null, mongoConnectPromise = null;
+let mongoStateLoaded = false, mongoWriteQueue = Promise.resolve();
+let mongoWarningShown = false;
+async function getMongoDb() {
+  const uri = String(process.env.MONGODB_URI || process.env.MONGO_URL || '').trim();
+  if (!uri) throw new Error('MONGODB_URI is not configured. Add your MongoDB Atlas connection string in Vercel Environment Variables.');
+  if (mongoDb) return mongoDb;
+  if (!mongoConnectPromise) mongoConnectPromise = (async () => {
+    mongoClient = new MongoClient(uri, { serverSelectionTimeoutMS: 8000, maxPoolSize: 5 });
+    await mongoClient.connect();
+    mongoDb = mongoClient.db(process.env.MONGODB_DB || undefined);
+    return mongoDb;
+  })().catch(err => { mongoConnectPromise = null; throw err; });
+  return mongoConnectPromise;
+}
 
 let deploymentConfig = {};
 try { deploymentConfig = require('./config'); } catch (_) {
@@ -20,7 +39,17 @@ app.set('trust proxy', 1);
 app.use(cors());
 app.use(express.json({ limit: '5mb' }));
 app.use(express.urlencoded({ extended: true }));
-app.use(express.static(path.join(__dirname, 'public')));
+// HTML and executable assets must always be revalidated; Vercel/CDNs and mobile browsers must not pin old builds.
+app.use((req, res, next) => {
+  if (req.path === '/' || req.path === '/index' || req.path === '/index.html' || req.path === '/app.html' || /\.(?:js|css|html)$/i.test(req.path)) {
+    res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate, max-age=0');
+    res.set('Pragma', 'no-cache'); res.set('Expires', '0');
+  }
+  next();
+});
+app.use(express.static(path.join(__dirname, 'public'), { setHeaders: (res, filePath) => {
+  if (/\.(?:js|css|html)$/i.test(filePath)) res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate, max-age=0');
+} }));
 
 const PORT = process.env.PORT || 10000;
 const APP_URL = String(deploymentConfig.APP_URL || (process.env.VERCEL_URL ? 'https://' + process.env.VERCEL_URL : 'https://kingmd-v4-5lub.vercel.app')).replace(/\/+$/, '');
@@ -421,7 +450,54 @@ function persistPersistentState() {
   stateWriteQueue = stateWriteQueue.catch(() => {}).then(() => saveJsonFile(APP_STATE_FILE, payload));
   return stateWriteQueue;
 }
-app.use((req, res, next) => next());
+async function loadMongoPersistentState() {
+  if (mongoStateLoaded) return;
+  const db = await getMongoDb();
+  const collection = db.collection('KingMDState');
+  const saved = await collection.findOne({ _id: 'main' });
+  if (saved && saved.data && typeof saved.data === 'object') {
+    applyPersistentState(saved.data);
+  } else {
+    // One-time migration: seed MongoDB from the current deployed files/state; never seed with an empty user list over existing users.
+    const initial = capturePersistentState();
+    if (!Array.isArray(initial.users) || !initial.users.length) {
+      const fileUsers = loadUsers();
+      if (fileUsers.length) initial.users = fileUsers;
+    }
+    await collection.updateOne({ _id: 'main' }, { $setOnInsert: { data: initial, updatedAt: new Date() } }, { upsert: true });
+    const confirmed = await collection.findOne({ _id: 'main' });
+    if (confirmed && confirmed.data) applyPersistentState(confirmed.data);
+  }
+  mongoStateLoaded = true;
+}
+function persistMongoPersistentState() {
+  if (!mongoDb || !mongoStateLoaded) return Promise.resolve();
+  const snapshot = capturePersistentState();
+  mongoWriteQueue = mongoWriteQueue.catch(() => {}).then(() => mongoDb.collection('KingMDState').updateOne(
+    { _id: 'main' }, { $set: { data: snapshot, updatedAt: new Date() } }, { upsert: true }
+  ));
+  return mongoWriteQueue;
+}
+app.use(async (req, res, next) => {
+  try {
+    await loadMongoPersistentState();
+    if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method)) {
+      const originalEnd = res.end;
+      let ending = false;
+      res.end = function (...args) {
+        if (ending) return this;
+        ending = true;
+        persistMongoPersistentState().catch(err => { if (!mongoWarningShown) { mongoWarningShown = true; console.error('[KING MD] MongoDB state save failed:', err.message); } }).finally(() => originalEnd.apply(this, args));
+        return this;
+      };
+    }
+    next();
+  } catch (err) {
+    if (!mongoWarningShown) { mongoWarningShown = true; console.error('[KING MD] MongoDB unavailable:', err.message); }
+    // Keep existing login and public routes operational if MongoDB is not configured; version endpoints report the missing database explicitly.
+    next();
+  }
+});
 
 app.use(auth);
 
@@ -1450,6 +1526,38 @@ function adminOnly(req, res, next) {
   }
   next();
 }
+
+async function readAppMeta() {
+  const db = await getMongoDb();
+  const col = db.collection('AppMeta');
+  await col.updateOne({ _id: 'app_version' }, { $setOnInsert: { key: 'app_version', version: APP_VERSION, build: APP_BUILD, updatedAt: new Date() } }, { upsert: true });
+  return (await col.findOne({ _id: 'app_version' })) || { version: APP_VERSION, build: APP_BUILD };
+}
+app.get('/api/version', async (_req, res) => {
+  try {
+    const meta = await readAppMeta();
+    res.set('Cache-Control', 'no-store, no-cache, must-revalidate');
+    res.json({ success: true, version: String(meta.version || APP_VERSION), build: Number(meta.build || APP_BUILD) });
+  } catch (err) {
+    res.status(503).json({ success: false, error: 'Version database unavailable. Configure MONGODB_URI.', version: APP_VERSION, build: APP_BUILD });
+  }
+});
+app.post('/api/admin/update-version', requireUser, adminOnly, async (req, res) => {
+  if (!isOwner(req.account.email, req.account.phone)) return res.status(403).json({ success: false, error: 'Only the KING MD owner can change the app version.' });
+  try {
+    const version = String((req.body || {}).version || '').trim();
+    if (!/^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$/.test(version)) return res.status(400).json({ success: false, error: 'Version must use semantic format, e.g. 0.0.3.' });
+    const db = await getMongoDb();
+    const col = db.collection('AppMeta');
+    const current = await readAppMeta();
+    const build = Number(current.build || APP_BUILD) + 1;
+    await col.updateOne({ _id: 'app_version' }, { $set: { key: 'app_version', version, build, updatedAt: new Date(), updatedBy: req.account.email || req.account.id } }, { upsert: true });
+    res.set('Cache-Control', 'no-store');
+    res.json({ success: true, version, build });
+  } catch (err) {
+    res.status(503).json({ success: false, error: 'Could not save version to MongoDB. Check MONGODB_URI.' });
+  }
+});
 
 // ===== MULTI-SERVER REGISTRY =====
 function serverBotCount(data) {
