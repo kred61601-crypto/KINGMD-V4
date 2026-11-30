@@ -2621,7 +2621,7 @@ body[data-theme=light] .eh-track{background:#e6e8f2;border-color:#d4d6e5;box-sha
     </div>
     <div class="admin-nav-wrap">
       <div class="admin-topbar">
-        <div class="admin-current"><i class="fas fa-heartbeat" id="admCurIcon"></i> <span id="admCurLabel">Monitoring</span><small id="appVersionAdmin" style="margin-left:auto;color:var(--t2);font-size:.68rem">v0.0.2</small></div>
+        <div class="admin-current"><i class="fas fa-heartbeat" id="admCurIcon"></i> <span id="admCurLabel">Monitoring</span><small id="appVersionAdmin" style="margin-left:auto;color:var(--t2);font-size:.68rem">Loading version…</small></div>
         <button class="admin-ham" id="admHamBtn" onclick="A.toggleAdminMenu()" aria-label="Admin sections"><span></span><span></span><span></span></button>
       </div>
       <div class="admin-drawer-overlay" id="adminDrawerOverlay" onclick="A.toggleAdminMenu(false)"></div>
@@ -2664,64 +2664,12 @@ body[data-theme=light] .eh-track{background:#e6e8f2;border-color:#d4d6e5;box-sha
 
       <div id="adm-sec-dbs" style="display:none">
         <div class="card" style="margin-bottom:.9rem">
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:.5rem;flex-wrap:wrap;margin-bottom:.3rem">
-            <div class="ctitle" style="margin:0"><i class="fas fa-layer-group"></i> All databases</div>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:.5rem;flex-wrap:wrap;margin-bottom:.6rem">
+            <div class="ctitle" style="margin:0"><i class="fas fa-layer-group"></i> Database records</div>
             <button class="btn bp" style="padding:.4rem .8rem;font-size:.78rem" onclick="A.adminLoadDbAll()"><i class="fas fa-sync"></i> Refresh</button>
           </div>
-          <div style="font-size:.76rem;color:var(--t2);line-height:1.45;margin-bottom:.8rem">Every database in one place. New bots are saved in the first sessions database that is under the limit, and move on to the next one by themselves when it fills up. To add one, put its link on the site as the next <code>SESSIONS_MONGODB_URI_N</code> and redeploy — it appears here by itself.</div>
+          <div style="font-size:.76rem;color:var(--t2);line-height:1.45;margin-bottom:.8rem">Live record counts stored by the KING MD V4 website.</div>
           <div id="dbsAllBody"><div class="empty"><div class="sp" style="margin:0 auto"></div></div></div>
-        </div>
-        <div class="card" data-mc="Spread servers across databases|fa-diagram-project|Give every server one home database" style="margin-bottom:.9rem">
-          <div class="ctitle"><i class="fas fa-diagram-project"></i> Spread servers across databases</div>
-          <div style="font-size:.76rem;color:var(--t2);line-height:1.5;margin-bottom:.8rem">Every server gets <b>one home database</b> and keeps all its bots there, so a database is only connected to by its own servers (far fewer connections). New servers pick the database with the fewest servers by themselves — also after you clear the fleet and create new ones. Press Check to see the spread, then move the bots that are in the wrong place.</div>
-          <div style="display:flex;gap:.5rem;align-items:center;flex-wrap:wrap">
-            <button class="btn bs" style="padding:.45rem .8rem;font-size:.78rem" onclick="A.adminHomePlan()"><i class="fas fa-magnifying-glass"></i> Check</button>
-            <input type="number" id="hmCount" class="fi" value="150" min="1" max="2000" style="max-width:100px">
-            <span style="font-size:.78rem;color:var(--t2)">bots at a time</span>
-          </div>
-          <div id="hmPlan" style="margin-top:.6rem"></div>
-          <div style="display:flex;gap:.5rem;margin-top:.7rem;flex-wrap:wrap">
-            <button class="btn bp" onclick="A.adminHomeMove()"><i class="fas fa-diagram-project"></i> Move bots to their server's database</button>
-            <button class="btn bs" onclick="A.adminMoveFinish()"><i class="fas fa-broom"></i> Clean up old copies</button>
-          </div>
-          <div id="hmStatus" style="margin-top:.7rem;font-size:.8rem"></div>
-        </div>
-        <div class="card" data-mc="Move bots to another database|fa-truck-moving|Free space in a crowded database" style="margin-bottom:.9rem">
-          <div class="ctitle"><i class="fas fa-right-left"></i> Move bots to another database</div>
-          <div style="font-size:.76rem;color:var(--t2);line-height:1.5;margin-bottom:.8rem">Frees space in a crowded sessions database by moving running bots' backups to another one. Only bots on <b>updated</b> servers move (an older server would just keep saving in the old place). The bot switches within ~5 minutes; the old copy is deleted only after the bot has really saved in the new database, so nobody is left without a backup.</div>
-          <div style="display:flex;gap:.5rem;align-items:center;flex-wrap:wrap">
-            <select id="mvFrom" class="fi" style="flex:1;min-width:130px"></select>
-            <i class="fas fa-arrow-right" style="color:var(--t2)"></i>
-            <select id="mvTo" class="fi" style="flex:1;min-width:130px"></select>
-          </div>
-          <div style="display:flex;gap:.5rem;margin-top:.5rem;align-items:center">
-            <input type="number" id="mvCount" class="fi" value="150" min="1" max="2000" style="max-width:110px">
-            <span style="font-size:.78rem;color:var(--t2);flex:1">bots</span>
-            <button class="btn bs" style="padding:.45rem .8rem;font-size:.78rem" onclick="A.adminMovePlan()"><i class="fas fa-magnifying-glass"></i> Check</button>
-          </div>
-          <div id="mvPlan" style="margin-top:.6rem"></div>
-          <div style="display:flex;gap:.5rem;margin-top:.7rem;flex-wrap:wrap">
-            <button class="btn bp" id="mvGo" onclick="A.adminMoveStart()"><i class="fas fa-right-left"></i> Move bots</button>
-            <button class="btn bs" onclick="A.adminMoveFinish()"><i class="fas fa-broom"></i> Clean up old copies</button>
-          </div>
-          <div id="mvStatus" style="margin-top:.7rem;font-size:.8rem"></div>
-        </div>
-        <div class="card" data-mc="Reset databases|fa-eraser|Wipe chosen databases (careful)|er" id="dbResetCard" style="margin-bottom:.9rem;border:1px solid var(--er,#ef4444)">
-          <div class="ctitle" style="color:var(--er,#ef4444)"><i class="fas fa-eraser"></i> Reset databases</div>
-          <div style="font-size:.76rem;color:var(--t2);line-height:1.5;margin-bottom:.7rem">Tick the databases to reset. For each one it deletes the servers that belong to it (from Heroku too, if they are still there), empties every bot backup and saved file in it, and removes the site's records of those bots — so the database is free for new servers. The <b>Main database</b> only loses its bots' data, never accounts, payments or chat. It runs in the background and you can cancel it at any time.</div>
-          <div id="dbResetList"><div class="empty"><div class="sp" style="margin:0 auto"></div></div></div>
-          <div style="display:flex;gap:.5rem;flex-wrap:wrap;margin-top:.6rem">
-            <button class="btn bdr" id="dbResetBtn" onclick="A.adminResetDbs()" disabled><i class="fas fa-eraser"></i> Reset selected (<span id="dbResetN">0</span>)</button>
-            <button class="btn bs" style="padding:.4rem .8rem;font-size:.78rem" onclick="A._dbResetAll()">Select all sessions databases</button>
-            <button class="btn bs" id="dbResetStop" style="display:none;padding:.4rem .8rem;font-size:.78rem;border-color:var(--er,#ef4444);color:var(--er,#ef4444)" onclick="A.adminResetCancel()"><i class="fas fa-ban"></i> Cancel reset</button>
-          </div>
-          <div id="dbResetStatus" style="margin-top:.7rem;font-size:.8rem;line-height:1.5"></div>
-          <div style="border-top:1px solid var(--bd);margin-top:.9rem;padding-top:.8rem">
-            <div style="font-weight:800;margin-bottom:.3rem"><i class="fas fa-skull-crossbones"></i> Dead servers</div>
-            <div style="font-size:.76rem;color:var(--t2);line-height:1.5;margin-bottom:.6rem">When a Heroku account expires, its servers vanish but their bots' backups stay in the databases. This finds servers whose Heroku app is gone (or whose account can no longer be used and which no longer answer) and clears them out of every database, so the space can be used again.</div>
-            <button class="btn bs" onclick="A.adminDeadScan()"><i class="fas fa-magnifying-glass"></i> Find dead servers</button>
-            <div id="deadBox" style="margin-top:.6rem;font-size:.8rem;line-height:1.5"></div>
-          </div>
         </div>
       </div>
 
@@ -3144,7 +3092,7 @@ body[data-theme=light] .eh-track{background:#e6e8f2;border-color:#d4d6e5;box-sha
 <canvas id="rwConfetti" style="display:none"></canvas>
 
 <div class="page" id="page-changelog"><div class="wrap" style="max-width:640px">
-  <div class="clx-hero"><div class="clx-hi"><i class="fas fa-clock-rotate-left"></i></div><div><h1>Change Log</h1><p>Every update to the site and the bots, newest first. Tap a command to copy it.</p><small id="appVersionChangelog" style="color:var(--t2)">KING MD V4 - v0.0.2</small></div></div>
+  <div class="clx-hero"><div class="clx-hi"><i class="fas fa-clock-rotate-left"></i></div><div><h1>Change Log</h1><p>Every update to the site and the bots, newest first. Tap a command to copy it.</p><small id="appVersionChangelog" style="color:var(--t2)">Loading version…</small></div></div>
   <div class="clx-filter" id="clxFilter"><button class="on" data-k="all" onclick="A.clFilter('all')">All</button><button data-k="bot" onclick="A.clFilter('bot')"><i class="fas fa-robot"></i> Bot</button><button data-k="site" onclick="A.clFilter('site')"><i class="fas fa-globe"></i> Site</button></div>
   <div id="changelogList" class="clx-list"></div>
 </div></div>
@@ -3440,7 +3388,7 @@ body[data-theme=light] .eh-track{background:#e6e8f2;border-color:#d4d6e5;box-sha
       </div>
     </div>
     <div class="sf-bottom">
-      <span>© 2024–2026 <strong>KING MD V4</strong> · <span id="appVersionFooter">v0.0.2</span> · Built by KING MD · All rights reserved</span>
+      <span>© 2024–2026 <strong>KING MD V4</strong> · <span id="appVersionFooter">Loading…</span> · Built by KING MD · All rights reserved</span>
     </div>
   </footer>
 
@@ -11450,7 +11398,7 @@ async _doPair() {
 
   async adminLoadSettings() {
     try {
-      const res = await fetch('/api/community/status');
+      const res = await fetch('/api/community/status', { headers: { 'Authorization': 'Bearer ' + this.token } });
       const data = await res.json();
       this.adminSettings = data;
       this._updateChatToggles(data);
@@ -11925,7 +11873,7 @@ async _doPair() {
       const el = document.getElementById('codesList');
       if (!data.codes?.length) { el.innerHTML = '<div class="empty"><i class="fas fa-ticket-alt"></i><p>No codes yet. Create one!</p></div>'; return; }
       el.innerHTML = '<div style="overflow-x:auto"><table class="tbl"><thead><tr><th>Code</th><th>Type</th><th>Value</th><th>Uses</th><th>Expires</th><th>Action</th></tr></thead><tbody>' +
-        data.codes.map(c => `<tr><td style="font-family:'JetBrains Mono',monospace;font-weight:700;color:var(--p)">${c.code}</td><td>${c.type==='bot_space'?'Bot Space':'Referral'}</td><td>+${c.value}</td><td>${c.usedCount}/${c.maxUses}</td><td>${c.permanent?'<span class="badge b-g">Permanent</span>':c.expiresAt?new Date(c.expiresAt).toLocaleDateString():'–'}</td><td><button class="btn bdr" style="padding:.25rem .55rem;font-size:.72rem" onclick="A.deleteCode('${c.code}')"><i class="fas fa-trash"></i></button></td></tr>`).join('') +
+        data.codes.map(c => `<tr><td style="font-family:'JetBrains Mono',monospace;font-weight:700;color:var(--p)">${c.code}</td><td>${({coins:'Coins',pro:'Premium',bot_space:'Bot Space',referral:'Referral',verification:'Verification'})[c.type] || this._esc(c.type || 'Reward')}</td><td>+${c.coins || c.value || c.premiumDays || 0}</td><td>${c.usedCount || 0}/${c.maxUses || 1}</td><td>${c.permanent?'<span class="badge b-g">Permanent</span>':c.expiresAt?new Date(c.expiresAt).toLocaleDateString():'–'}</td><td><button class="btn bdr" style="padding:.25rem .55rem;font-size:.72rem" onclick="A.deleteCode('${c.code}')"><i class="fas fa-trash"></i></button></td></tr>`).join('') +
         '</tbody></table></div>';
     } catch {}
   },
@@ -11946,7 +11894,11 @@ async _doPair() {
     const planKey = document.getElementById('codePlanKey').value;
     if (!value || !maxUses) { this.toast('Fill required fields', 'er'); return; }
     try {
-      const res = await fetch('/api/admin/redeemcodes/create', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + this.token }, body: JSON.stringify({ type, value: parseInt(value), maxUses: parseInt(maxUses), expiresInDays: expiry ? parseInt(expiry) : null, customCode: custom || null, planKey: type === 'pro' ? planKey : undefined }) });
+      const payload = type === 'coins' || type === 'pro'
+        ? { code: custom || undefined, coins: type === 'coins' ? parseInt(value, 10) : 0, premiumDays: type === 'pro' ? parseInt(value, 10) * 30 : 0, maxUses: parseInt(maxUses, 10) }
+        : { type, value: parseInt(value, 10), maxUses: parseInt(maxUses, 10), expiresInDays: expiry ? parseInt(expiry, 10) : null, customCode: custom || null, planKey: type === 'pro' ? planKey : undefined };
+      const endpoint = type === 'coins' || type === 'pro' ? '/api/admin/redeem/create' : '/api/admin/redeemcodes/create';
+      const res = await fetch(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + this.token }, body: JSON.stringify(payload) });
       const data = await res.json();
       if (data.success) { this.toast(`Code created: ${data.code.code}`, 'ok'); this.closeM('createCode'); this.adminLoadCodes(); document.getElementById('codeValue').value = ''; document.getElementById('codeMaxUses').value = ''; document.getElementById('codeExpiry').value = ''; document.getElementById('codeCustom').value = ''; }
       else this.toast(data.error || 'Failed', 'er');
@@ -12119,39 +12071,10 @@ async _doPair() {
     const box = document.getElementById('dbsAllBody'); if (!box) return;
     box.innerHTML = '<div class="empty"><div class="sp" style="margin:0 auto"></div></div>';
     try {
-      const d = await this._jfetch('/api/admin/db/all');
-      this._moveFill(d.rows);
-      const MB = 1048576, fmt = b => (b / MB).toFixed(1);
-      const ago = t => { if (!t) return '—'; const sec = Math.max(0, Math.round((Date.now() - new Date(t).getTime()) / 1000)); return sec < 60 ? `${sec}s ago` : sec < 3600 ? `${Math.round(sec / 60)} min ago` : sec < 172800 ? `${Math.round(sec / 3600)} h ago` : `${Math.round(sec / 86400)} days ago`; };
-      const col = p => p >= 90 ? 'var(--er, #ef4444)' : p >= 70 ? '#f59e0b' : 'var(--ok, #22c55e)';
-      const badge = { taking: ['Taking new bots', 'var(--ok, #22c55e)'], waiting: ['Next in line', 'var(--t2)'], full: [`Full (${d.maxBots} bots)`, '#f59e0b'], down: ['Not reachable', 'var(--er, #ef4444)'], ok: ['Site & older bots', 'var(--t2)'], almost: ['Almost full', 'var(--er, #ef4444)'] };
-      const next = (d.rows || []).find(r => r.key === d.nextKey);
-      let banner = '';
-      if (d.allFull) banner = `<div style="padding:.7rem;border-radius:10px;border:1px solid var(--er,#ef4444);background:rgba(239,68,68,.08);font-size:.8rem;line-height:1.5;margin-bottom:.8rem"><i class="fas fa-triangle-exclamation"></i> <b>All databases have reached ${d.maxBots} bots.</b> New users cannot deploy a bot until you add a sessions database: set <code>${this._esc(d.addHint)}</code> and redeploy.</div>`;
-      else if (d.usingMain) banner = `<div style="padding:.7rem;border-radius:10px;border:1px solid #f59e0b;background:rgba(245,158,11,.08);font-size:.8rem;line-height:1.5;margin-bottom:.8rem"><i class="fas fa-triangle-exclamation"></i> <b>All sessions databases have reached ${d.maxBots} bots.</b> New bots are now saved in the main database. Add a sessions database soon: set <code>${this._esc(d.addHint)}</code> and redeploy.</div>`;
-      else if (next) banner = `<div style="padding:.65rem .75rem;border-radius:10px;border:1px solid var(--bd);background:var(--bgg);font-size:.8rem;margin-bottom:.8rem;display:flex;align-items:center;justify-content:space-between;gap:.6rem;flex-wrap:wrap"><span><i class="fas fa-arrow-right" style="color:var(--wa)"></i> New bots are saved in <b>${this._esc(next.label)}</b> <span style="color:var(--t2)">· ${d.chosen ? 'chosen by you' : 'automatic'}</span></span>${d.chosen ? `<button class="btn bs" style="padding:.3rem .65rem;font-size:.74rem" onclick="A.adminSetActiveDb(null)"><i class="fas fa-wand-magic-sparkles"></i> Back to automatic</button>` : ''}</div>`;
-      box.innerHTML = banner + (d.rows || []).map(r => {
-        const b = badge[r.almost && r.state !== 'full' ? 'almost' : r.state] || ['', 'var(--t2)'];
-        const pct = r.percent == null ? 0 : r.percent;
-        const bar = r.connected
-          ? `<div style="position:relative;height:9px;border-radius:6px;background:var(--bd);margin:.5rem 0 .3rem;overflow:visible"><i style="display:block;height:100%;width:${Math.min(100, pct)}%;border-radius:6px;background:${col(pct)}"></i></div>
-             <div style="display:flex;justify-content:space-between;font-size:.76rem;color:var(--t2)"><span><b style="color:var(--t0)">${fmt(r.usedBytes)} MB</b> of 512 MB · ${pct}%</span><span>live data ${fmt(r.dataBytes)} MB</span></div>`
-          : `<div style="font-size:.78rem;color:var(--er);margin-top:.45rem">${this._esc(r.error || 'Not reachable right now')}. In Atlas → Network Access, allow access from anywhere (0.0.0.0/0).</div>`;
-        const more = r.kind === 'main' ? '' : '';
-        return `<div style="padding:.8rem;border-radius:12px;border:1px solid var(--bd);margin-bottom:.6rem">
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:.5rem;flex-wrap:wrap"><div style="font-weight:800">${r.kind === 'main' ? '<i class="fas fa-database"></i>' : '<i class="fas fa-robot"></i>'} ${this._esc(r.label)}</div><span class="badge" style="font-size:.66rem;color:${b[1]};border:1px solid ${b[1]};background:transparent">${b[0]}</span></div>
-          ${bar}
-          <div style="display:flex;justify-content:space-between;gap:.5rem;flex-wrap:wrap;font-size:.76rem;color:var(--t2);margin-top:.45rem"><span><i class="fas fa-robot"></i> <b style="color:${r.bots != null && r.bots >= d.maxBots ? 'var(--er,#ef4444)' : 'inherit'}">${r.bots == null ? '—' : r.bots.toLocaleString()} / ${d.maxBots}</b> bot session${r.bots === 1 ? '' : 's'} saved here</span><span>Last save: ${ago(r.lastSaveAt)}</span></div>
-          <div style="display:flex;gap:.45rem;flex-wrap:wrap;margin-top:.6rem">
-            ${r.kind === 'sessions' && r.connected && !(d.chosen === r.n) ? `<button class="btn bp" style="padding:.35rem .7rem;font-size:.76rem" onclick="A.adminSetActiveDb(${r.n})"><i class="fas fa-bullseye"></i> Use for new bots</button>` : ''}
-            <button class="btn bs" style="padding:.35rem .7rem;font-size:.76rem" onclick="A.adminTab('database');A.adminLoadDbStats()"><i class="fas fa-sliders"></i> Open details &amp; tools</button>
-          </div>
-        </div>`;
-      }).join('') + `<div style="font-size:.72rem;color:var(--t2);line-height:1.5;margin-top:.3rem">Each database takes new bots until it holds ${d.maxBots}. Bots already saved are never moved or removed because of that. Up to ${d.max} sessions databases are supported.</div>`
-        + `<div style="padding:.8rem;border-radius:12px;border:1px solid var(--bd);margin-top:.8rem"><div style="font-weight:800;margin-bottom:.4rem"><i class="fas fa-compress"></i> Smaller backups</div><div id="slimCfgBox"></div></div>`
-        + `<div style="padding:.8rem;border-radius:12px;border:1px solid var(--bd);margin-top:.8rem"><div style="font-weight:800;margin-bottom:.4rem"><i class="fas fa-clone"></i> Duplicate backups</div><div style="font-size:.78rem;line-height:1.5;color:var(--t2)">The same number saved more than once. The most recently saved copy is kept; older copies are removed.</div><button class="btn bs bfw" style="margin-top:.5rem" onclick="A.adminCheckDups()"><i class="fas fa-magnifying-glass"></i> Check for duplicates</button><div id="dupBox" style="margin-top:.5rem"></div></div>`
-        + `<div style="padding:.8rem;border-radius:12px;border:1px solid var(--bd);margin-top:.8rem"><div style="font-weight:800;margin-bottom:.4rem"><i class="fas fa-broom"></i> Unused backups</div><div id="unusedBox"></div></div>`;
-      this.adminLoadUnused(); this.adminLoadSlimCfg(); this._renderResetList(d.rows); this.adminResetPoll(true);
+      const d = await this._jfetch('/api/admin/databases');
+      if (!d || !d.success) throw new Error((d && d.error) || 'Could not load database counts');
+      const rows = Array.isArray(d.databases) ? d.databases : [];
+      box.innerHTML = rows.length ? rows.map(r => `<div style="display:flex;align-items:center;justify-content:space-between;gap:.8rem;padding:.8rem;border:1px solid var(--bd);border-radius:10px;margin-bottom:.55rem"><span><i class="fas fa-database" style="color:var(--p);margin-right:.45rem"></i><b>${this._esc(r.name)}</b></span><b style="font-variant-numeric:tabular-nums">${Number(r.count || 0).toLocaleString()} records</b></div>`).join('') : '<div class="empty"><p>No database records yet.</p></div>';
     } catch (e) {
       box.innerHTML = `<div class="empty" style="color:var(--er)"><i class="fas fa-triangle-exclamation"></i><p>Failed to load — ${this._esc(e.message || 'error')}</p></div>`;
     }
@@ -12812,6 +12735,8 @@ async _doPair() {
       const d = await res.json();
       if (!d.success) throw new Error(d.error || 'Failed');
       this._monitoringDead = d.dead;
+      let adminStats = null;
+      try { const sr = await fetch('/api/admin/stats', { headers: { 'Authorization': 'Bearer ' + this.token } }); const sd = await sr.json(); if (sr.ok && sd.success) adminStats = sd; } catch (_) {}
       const card = (label, value, color, onclick) => `<div style="background:var(--bgg);border:1px solid var(--bd);border-radius:10px;padding:.8rem;text-align:center${onclick ? ';cursor:pointer' : ''}"${onclick ? ` onclick="${onclick}"` : ''}>
         <div style="font-size:1.6rem;font-weight:800;color:${color || 'var(--t0)'}">${value}</div>
         <div style="font-size:.72rem;color:var(--t2);margin-top:.15rem">${label}${onclick ? ' <i class="fas fa-chevron-right" style="font-size:.6rem;opacity:.6"></i>' : ''}</div></div>`;
@@ -12819,6 +12744,7 @@ async _doPair() {
         card('Alive Bots', d.alive, 'var(--ok, #22c55e)', d.alive > 0 ? "A.openMonBotsModal('alive')" : null) +
         card('Dead Bots', d.dead, d.dead > 0 ? 'var(--er, #ef4444)' : 'var(--t0)', d.dead > 0 ? "A.openMonBotsModal('dead')" : null) +
         card('Total Tracked', d.total) +
+        (adminStats ? card('Total Users', adminStats.totalUsers) : '') +
         card('Avg Response', `${d.avgMs}ms`) +
         card('Servers Up', `${d.healthyServers}/${d.totalServers}`);
       srvBox.innerHTML = (d.perServer || []).map(s => `<div style="display:flex;justify-content:space-between;font-size:.78rem;color:var(--t2);padding:.3rem 0;border-bottom:1px solid var(--bd)">
@@ -13970,6 +13896,15 @@ document.addEventListener('change',e=>{if(e.target&&e.target.id==='ppCountry'&&w
 <script>
 (async function(){try{const d=await(await fetch('/api/version',{cache:'no-store'})).json();if(d&&d.success){const t='KING MD V4 - v'+d.version;const f=document.getElementById('appVersionFooter');if(f)f.textContent='v'+d.version;['appVersionAdmin','appVersionChangelog'].forEach(id=>{const el=document.getElementById(id);if(el)el.textContent=t;});document.querySelectorAll('[data-app-version]').forEach(el=>el.textContent=t);}}catch(_){}})();
 </script>
-<script>(function(){function done(){var s=document.getElementById('splash');if(s){setTimeout(function(){s.classList.add('out');setTimeout(function(){s.remove();},700);},250);}}if(document.readyState==='complete')done();else window.addEventListener('load',done,{once:true});})();</script>
+<script>
+(function(){
+  var splash=document.getElementById('splash'),started=Date.now(),done=false,ready=false;
+  function enter(){if(done)return;done=true;if(splash){splash.classList.add('out');setTimeout(function(){splash.remove();},800);}}
+  function tick(){if(done)return;if(ready&&Date.now()-started>=1500)enter();else setTimeout(tick,80);}
+  function appReady(){var p=window.A&&A._meReady?A._meReady:Promise.resolve();Promise.resolve(p).catch(function(){}).then(function(){ready=true;tick();});}
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',appReady,{once:true});else appReady();
+  setTimeout(enter,3200);tick();
+})();
+</script>
 </body>
 </html>
