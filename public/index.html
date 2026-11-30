@@ -2461,7 +2461,7 @@ body[data-theme=light] .eh-track{background:#e6e8f2;border-color:#d4d6e5;box-sha
         try{
           var fd = new FormData();
           fd.append(type==='photo' ? 'photo' : 'cover', uploadFile, type === 'cover' ? 'cover.jpg' : (file.name || 'photo'));
-          var token = localStorage.getItem('king_token')||'';
+          var token = localStorage.getItem('king_token')||localStorage.getItem('token')||'';
           fetch(type==='photo' ? '/api/profile/photo' : '/api/profile/cover', { method:'POST', headers:{ 'Authorization':'Bearer '+token }, body: fd })
             .then(function(r){ return r.json().catch(function(){return {};}).then(function(d){ return { ok:r.ok, data:d }; }); })
             .then(function(result){
@@ -2497,7 +2497,7 @@ body[data-theme=light] .eh-track{background:#e6e8f2;border-color:#d4d6e5;box-sha
     if(A.user) A.user.cover='';
     var c=document.getElementById('profCoverImg'); if(c) c.style.display='none';
     var rm=document.getElementById('profCoverRm'); if(rm) rm.style.display='none';
-    try{ var token=localStorage.getItem('king_token')||''; fetch('/api/profile/cover',{method:'DELETE',headers:{'Authorization':'Bearer '+token}}).catch(function(){}); }catch(e){}
+    try{ var token=localStorage.getItem('king_token')||localStorage.getItem('token')||''; fetch('/api/profile/cover',{method:'DELETE',headers:{'Authorization':'Bearer '+token}}).catch(function(){}); }catch(e){}
   };
   var oldShow = A.showProfile;
   A.showProfile = function(){ if(oldShow) oldShow.apply(this, arguments); setTimeout(showSaved, 50); };
@@ -3838,13 +3838,13 @@ body[data-theme=light] .eh-track{background:#e6e8f2;border-color:#d4d6e5;box-sha
 
 <script>
 // Coming from the old address: it handed over the saved sign-in in the #part of the link (never sent to any server).
-try { const _m = location.hash.match(/^#eh_tok=([^&]+)/); if (_m) { if (!localStorage.getItem('king_token')) localStorage.setItem('king_token', decodeURIComponent(_m[1])); history.replaceState(null, '', location.pathname + location.search); } } catch (_) {}
+try { const _m = location.hash.match(/^#eh_tok=([^&]+)/); if (_m) { if (!localStorage.getItem('eh_tok')) localStorage.setItem('eh_tok', decodeURIComponent(_m[1])); history.replaceState(null, '', location.pathname + location.search); } } catch (_) {}
 // ══════════════════════════════════════════
 // KING MD V4 App - Full working version
 // ══════════════════════════════════════════
 const A = {
-  token: localStorage.getItem('king_token') || null,
-  user: JSON.parse(localStorage.getItem('king_user') || 'null'),
+  token: localStorage.getItem('eh_tok') || null,
+  user: JSON.parse(localStorage.getItem('eh_usr') || 'null'),
   theme: localStorage.getItem('eh_th') || 'dark',
   accentColor: (() => {
     // One-time cleanup: a brief default-color bug wrote 'blue' into every
@@ -3928,29 +3928,19 @@ const A = {
     try {
       const res = await fetch('/api/tasks', { headers: { 'x-auth-token': this.token } });
       const data = await res.json();
-      if (!res.ok || !data.success) throw new Error(data.error || 'Tasks unavailable');
-      data.oneTime = Array.isArray(data.oneTime) ? data.oneTime : [];
+      if (!data.success) return;
       this._tasksData = data;
       try { localStorage.setItem(this._tasksKey(), JSON.stringify(data)); } catch (_) {}
       this._renderOneTimeTasks();
       this._renderDailyTask();
       this._renderAdCoin();
-    } catch (_) {
-      const list = document.getElementById('oneTimeTasksList');
-      if (list) list.innerHTML = '<div class="empty"><p>Tasks could not load. Tap refresh to try again.</p></div>';
-      const daily = document.getElementById('dailyTaskCard');
-      if (daily && !this._tasksData) daily.innerHTML = '<div class="empty"><p>Daily spin is temporarily unavailable.</p></div>';
-    }
+    } catch {}
   },
 
   _renderOneTimeTasks() {
     const list = document.getElementById('oneTimeTasksList');
     if (!list || !this._tasksData) return;
     const tasks = [...this._tasksData.oneTime].sort((a, b) => (a.completed === b.completed) ? 0 : a.completed ? 1 : -1);
-    if (!tasks.length) {
-      list.innerHTML = `<div class="empty"><i class="fas fa-list-check"></i><p>No one-time tasks yet. Check back later.</p></div>`;
-      return;
-    }
     if (tasks.every(t => t.completed)) {
       list.innerHTML = `<div class="empty"><i class="fas fa-check-circle" style="color:var(--ok)"></i><p>All tasks completed! Spin the Daily Spin every day for more.</p></div>`;
       return;
@@ -5606,7 +5596,7 @@ const A = {
     localStorage.setItem('eh_balhidden', next ? '1' : '0');
     if (this.user) {
       this.user.hideBalance = next;
-      localStorage.setItem('king_user', JSON.stringify(this.user));
+      localStorage.setItem('eh_usr', JSON.stringify(this.user));
       fetch('/api/profile/privacy', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-auth-token': this.token }, body: JSON.stringify({ hideBalance: next }) }).catch(() => {});
     }
     this._renderCoinBar();
@@ -8031,8 +8021,8 @@ async _doPair() {
         throw new Error('The account service returned an invalid response (HTTP ' + response.status + '). Please redeploy the app API and try again.');
       }
       if (!response.ok || !data.success || !data.token) { err.textContent = (typeof data.error === 'string' ? data.error : (data.error && data.error.message) || ('Account request failed (HTTP ' + response.status + ').')); return; }
-      this.token = data.token; localStorage.setItem('king_token', this.token); this.user = data.user || null;
-      if (this.user) localStorage.setItem('king_user', JSON.stringify(this.user));
+      this.token = data.token; localStorage.setItem('eh_tok', this.token); this.user = data.user || null;
+      if (this.user) localStorage.setItem('eh_usr', JSON.stringify(this.user));
       localStorage.setItem('eh_last_provider','email');
       this.closeM('login'); await this._refreshUser(); this._rememberLogin(); this._updateMenu(); this._loadMyBotsCard();
       this.toast(register ? '🎉 Account created! Welcome to KING MD.' : 'Welcome back! 👑', 'ok');
@@ -8132,7 +8122,7 @@ async _doPair() {
     const onboardToken = params.get('onboardToken');
     if (token) {
       this.token = token;
-      localStorage.setItem('king_token', this.token);
+      localStorage.setItem('eh_tok', this.token);
       await this._refreshUser();
       this._closeLoginModal();
       this._loadMyBotsCard();
@@ -8298,7 +8288,7 @@ async _doPair() {
       if (!data.success) { this.toast(data.error || 'Failed to create account', 'er'); return; }
 
       this.token = data.token;
-      localStorage.setItem('king_token', this.token);
+      localStorage.setItem('eh_tok', this.token);
       await this._refreshUser();
       this._rememberLogin();
       this.closeM('onboard');
@@ -8321,7 +8311,7 @@ async _doPair() {
         const data = await res.json();
         if (data.success) {
           this.user = data.user;
-          localStorage.setItem('king_user', JSON.stringify(this.user));
+          localStorage.setItem('eh_usr', JSON.stringify(this.user));
           if (this.user.accentColor) this._applyAccent(this.user.accentColor);
           this._syncPremiumUI();
           this._updateMenu();
@@ -8334,7 +8324,7 @@ async _doPair() {
         }
       } else if (res.status === 401) {
         let code = null; try { code = (await res.json()).code; } catch (_) {}
-        if (code === 'new_device') this._signedOutElsewhere(); else this.logout(true);
+        if (code === 'new_device') this._signedOutElsewhere(); else this.logout();
       }
     } catch {}
     if (!this._oauthReturn) this._settleAuth();
@@ -8392,7 +8382,7 @@ async _doPair() {
     this._pushForget();   // this phone stops getting the account's notifications
     if (this.token && !silent) fetch('/api/logout', { method: 'POST', headers: { 'x-auth-token': this.token } }).catch(() => {});
     this.token = null; this.user = null;
-    localStorage.removeItem('king_token'); localStorage.removeItem('king_user');
+    localStorage.removeItem('eh_tok'); localStorage.removeItem('eh_usr');
     this._applyAccent(this.accentColor); this._syncPremiumUI();
     // the account's bots that were listed here come off with the account (ones paired here stay)
     this.localSess = this.localSess.filter(s => !s.synced); localStorage.setItem('eh_sess', JSON.stringify(this.localSess));
@@ -8795,7 +8785,7 @@ async _doPair() {
     try {
       const res = await fetch('/api/profile/accent', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-auth-token': this.token }, body: JSON.stringify({ accentColor: color }) });
       const data = await res.json();
-      if (data.success) { if (this.user) this.user.accentColor = color; localStorage.setItem('king_user', JSON.stringify(this.user)); }
+      if (data.success) { if (this.user) this.user.accentColor = color; localStorage.setItem('eh_usr', JSON.stringify(this.user)); }
       else this.toast(data.error || 'Failed to save color', 'er');
     } catch { this.toast('Network error', 'er'); }
   },
@@ -8837,7 +8827,7 @@ async _doPair() {
       const res = await fetch('/api/profile/photo', { method: 'POST', headers: { 'x-auth-token': this.token }, body: fd });
       const data = await res.json();
       if (data.success) {
-        this.user.photo = data.photo; localStorage.setItem('king_user', JSON.stringify(this.user));
+        this.user.photo = data.photo; localStorage.setItem('eh_usr', JSON.stringify(this.user));
         document.getElementById('profAv').innerHTML = `<img src="${data.photo}" alt="">`;
         this._updateMenu(); this.toast('Photo updated!', 'ok');
       } else this.toast(data.error || 'Upload failed', 'er');
@@ -8933,7 +8923,7 @@ async _doPair() {
       const res = await fetch('/api/rewards/claim', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-auth-token': this.token }, body: JSON.stringify({ kind }) });
       const d = await res.json();
       if (!d.success) { this.toast(d.error || 'Could not claim', 'er'); if (btn) { btn.disabled = false; btn.innerHTML = 'Try again'; } return; }
-      if (this.user) { this.user.coins = d.coins; this.user.rewards[kind].available = false; localStorage.setItem('king_user', JSON.stringify(this.user)); }
+      if (this.user) { this.user.coins = d.coins; this.user.rewards[kind].available = false; localStorage.setItem('eh_usr', JSON.stringify(this.user)); }
       try { this.updateCoinBalance(); this._updateCoinBadge(); } catch (_) {}
       this._confetti(kind === 'premium' ? 220 : 120);
       const card = document.getElementById('rwCard');
@@ -8989,7 +8979,7 @@ async _doPair() {
     if (!this.token) { this.openM('login'); return; }
     document.getElementById('notifList').innerHTML = '<div class="empty"><div class="sp" style="margin:0 auto"></div></div>';
     fetch('/api/notifications/read', { method: 'POST', headers: { 'x-auth-token': this.token } }).then(() => {
-      if (this.user) { this.user.unreadNotifs = 0; localStorage.setItem('king_user', JSON.stringify(this.user)); this._updateMenu(); }
+      if (this.user) { this.user.unreadNotifs = 0; localStorage.setItem('eh_usr', JSON.stringify(this.user)); this._updateMenu(); }
     }).catch(() => {});
     try {
       const res = await fetch('/api/notifications', { headers: { 'x-auth-token': this.token } });
@@ -9022,7 +9012,7 @@ async _doPair() {
   async markAllRead() {
     if (!this.token) return;
     await fetch('/api/notifications/read', { method: 'POST', headers: { 'x-auth-token': this.token } });
-    if (this.user) { this.user.unreadNotifs = 0; localStorage.setItem('king_user', JSON.stringify(this.user)); this._updateMenu(); }
+    if (this.user) { this.user.unreadNotifs = 0; localStorage.setItem('eh_usr', JSON.stringify(this.user)); this._updateMenu(); }
     this.loadNotifs(); this.toast('All marked as read', 'ok');
   },
 
@@ -9184,7 +9174,7 @@ async _doPair() {
       if (data.success) this.user.coverAt = data.coverAt;
     } catch (_) { /* ignore server error - we already saved locally */ }
     this.user.hasCover = true; this.user.coverAt = this.user.coverAt || Date.now();
-    try { localStorage.setItem('king_user', JSON.stringify(this.user)); } catch (_) {}
+    try { localStorage.setItem('eh_usr', JSON.stringify(this.user)); } catch (_) {}
     this._applyCover(document.getElementById('profCover'), this.user.username, true, this.user.coverAt);
     document.getElementById('profCoverRm').style.display = '';
     this.toast('Cover updated!', 'ok');
@@ -9195,7 +9185,7 @@ async _doPair() {
     try {
       await fetch('/api/profile/cover/remove', { method: 'POST', headers: { 'x-auth-token': this.token } });
     } catch (_) {}
-    this.user.hasCover = false; this.user.coverAt = 0; try { localStorage.setItem('king_user', JSON.stringify(this.user)); } catch (_) {}
+    this.user.hasCover = false; this.user.coverAt = 0; try { localStorage.setItem('eh_usr', JSON.stringify(this.user)); } catch (_) {}
     this._applyCover(document.getElementById('profCover'), this.user.username, false, 0);
     document.getElementById('profCoverRm').style.display = 'none';
     this.toast('Cover removed', 'ok');
@@ -11126,15 +11116,15 @@ async _doPair() {
         const on = data.pages[key] !== false;
         return `<div class="page-toggle-row">
           <div><strong>${label}</strong><div style="font-size:.74rem;color:var(--t2)">${on ? 'Live' : 'Under maintenance'}</div></div>
-          <label class="mbsw"><input type="checkbox" ${on ? 'checked' : ''} onchange="A.adminTogglePage('${key}', this.checked)"><span class="mbslider"></span></label>
+          <label class="mbsw"><input type="checkbox" ${on ? 'checked' : ''} onchange="A.adminTogglePage('${key}')"><span class="mbslider"></span></label>
         </div>`;
       }).join('');
     } catch { list.innerHTML = '<div class="empty"><p>Failed to load page status</p></div>'; }
   },
 
-  async adminTogglePage(key, enabled) {
+  async adminTogglePage(key) {
     try {
-      const res = await fetch('/api/admin/pages/toggle', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-auth-token': this.token }, body: JSON.stringify({ page: key, enabled: !!enabled }) });
+      const res = await fetch('/api/admin/pages/toggle', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-auth-token': this.token }, body: JSON.stringify({ page: key }) });
       const data = await res.json();
       if (data.success) this.toast(`${this._pageLabels[key]} is now ${data.enabled ? 'live' : 'under maintenance'}`, 'ok');
       else this.toast(data.error || 'Failed', 'er');
@@ -11416,11 +11406,11 @@ async _doPair() {
 
   async adminLoadSettings() {
     try {
-      const res = await fetch('/api/community/status', { cache: 'no-store', headers: { 'x-auth-token': this.token || '' } });
+      const res = await fetch('/api/community/status');
       const data = await res.json();
-      if (!res.ok || !data || data.success !== true) throw new Error(data?.error || 'Community settings unavailable');
-      this.adminSettings = data; this._updateChatToggles(data); return true;
-    } catch (_) { this.adminSettings = null; return false; }
+      this.adminSettings = data;
+      this._updateChatToggles(data);
+    } catch {}
   },
 
   _updateChatToggles(s) {
@@ -11443,8 +11433,7 @@ async _doPair() {
 
   async adminToggle(key) {
     if (!this.token) { this.toast('Please log in as admin', 'er'); return; }
-    if (this._communityToggleBusy) return;
-    if (!this.adminSettings && !(await this.adminLoadSettings())) { this.toast('Could not load community settings. Check your connection and refresh.', 'er'); return; }
+    if (!this.adminSettings) await this.adminLoadSettings();
     const keyMap = { communityEnabled: 'enabled', communityLocked: 'locked', lockedAdminOnly: 'lockedAdminOnly', giftEnabled: 'giftEnabled', lockWithGift: 'lockWithGift' };
     const settingKey = keyMap[key];
     if (!settingKey || !this.adminSettings || typeof this.adminSettings[settingKey] !== 'boolean') {
@@ -11452,7 +11441,6 @@ async _doPair() {
     }
     const current = this.adminSettings[settingKey];
     const update = {}; update[key] = !current;
-    this._communityToggleBusy = true;
     try {
       const res = await fetch('/api/admin/community/settings', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-auth-token': this.token }, body: JSON.stringify(update) });
       const data = await res.json();
@@ -11462,8 +11450,7 @@ async _doPair() {
         this._updateChatToggles(s);
         this.toast(`${key} toggled`, 'ok');
       } else this.toast(data.error || 'Failed', 'er');
-    } catch { this.toast('Could not save community setting. Try again.', 'er'); }
-    finally { this._communityToggleBusy = false; }
+    } catch { this.toast('Error', 'er'); }
   },
 
   async adminLoadUsers(search = '') {
@@ -13887,7 +13874,7 @@ const WORLD_COUNTRIES=[{"id": "AF", "country": "Afghanistan", "flag": "🇦🇫"
 const sym={KE:'KSh ',ZA:'R',NG:'₦',GH:'GH₵',TZ:'TSh ',UG:'USh ',IN:'₹',GB:'£',EU:'€',JP:'¥',CN:'¥'};
 const opts=WORLD_COUNTRIES.map(c=>({...c,symbol:sym[c.id]||'$',month:c.id==='KE'?150:50,live:c.id==='KE',methods:c.id==='KE'?['mobile_money']:['card']}));
 function el(id){return document.getElementById(id)}
-function auth(){return {'Content-Type':'application/json','x-auth-token':(typeof A!=='undefined'&&A.token)||localStorage.getItem('king_token')||''}}
+function auth(){return {'Content-Type':'application/json','x-auth-token':(typeof A!=='undefined'&&A.token)||localStorage.getItem('eh_tok')||''}}
 window.kingFilterCountries=function(){const q=(el('kingCountrySearch').value||'').toLowerCase();el('kingCountry').innerHTML=opts.filter(c=>(c.country+' '+c.id).toLowerCase().includes(q)).map(c=>`<option value="${c.id}">${c.flag} ${c.country}${c.live?'':' — Coming soon'}</option>`).join('');kingCountryChanged()};
 window.kingCountryChanged=function(){const c=opts.find(x=>x.id===el('kingCountry').value)||opts[0],soon=!c.live;el('kingComingSoon').style.display=soon?'block':'none';el('kingComingSoon').textContent=soon?`Coming Soon - ${c.country} is still waiting. Card payment coming soon.`:'';el('kingPayBtn').disabled=soon;el('kingPayBtn').style.opacity=soon?'.5':'1'};
 window.openKingCheckout=function(){el('kingCheckout').style.display='flex';el('kingCountrySearch').value='';kingFilterCountries();el('kingCountry').value='KE';kingCountryChanged();el('kingMpesaNumber').value=(typeof A!=='undefined'&&A.user&&A.user.phone)||''};
