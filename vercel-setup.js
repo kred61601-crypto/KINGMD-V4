@@ -36,7 +36,7 @@ const appUrl = String(config.APP_URL || '').trim().replace(/\/+$/, '');
 if (isPlaceholder(engineUrl) || !/^https:\/\//i.test(engineUrl)) fail('Put your deployed engine HTTPS address in config.js → ENGINE_URL.');
 if (isPlaceholder(appUrl) || !/^https:\/\//i.test(appUrl)) fail('Put your Vercel website HTTPS address in config.js → APP_URL.');
 
-config.JWT_SECRET = String(config.JWT_SECRET || '').trim() || 'KINGMD-WEBSITE-SESSION-SECRET-2026-7d87fd1b740f3cc5f7be31b5253852c5';
+config.JWT_SECRET = String(config.JWT_SECRET || '').trim() || crypto.randomBytes(48).toString('base64url');
 config.PAIR_BRIDGE_KEY = String(config.PAIR_BRIDGE_KEY || '').trim() || crypto.randomBytes(48).toString('base64url');
 config.SERVERS = String(config.SERVERS || engineUrl).split(',').map(s => s.trim().replace(/\/+$/, '')).filter(Boolean).join(',');
 // Keep runtime settings in a local config file; the script does not add environment variables.

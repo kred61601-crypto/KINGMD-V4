@@ -21,15 +21,5 @@
       "includeFiles": "public/**/*",
       "maxDuration": 60
     }
-  },
-  "rewrites": [
-    {
-      "source": "/admin/",
-      "destination": "/index.html"
-    },
-    {
-      "source": "/admin",
-      "destination": "/index.html"
-    }
-  ]
+  }
 }

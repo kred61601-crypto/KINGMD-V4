@@ -27,7 +27,7 @@ const APP_URL = String(deploymentConfig.APP_URL || (process.env.VERCEL_URL ? 'ht
 // Built-in testing secret: signup/login work immediately without Vercel env vars. Replace with a private secret before public production use.
 const JWT_SECRET = String(deploymentConfig.JWT_SECRET || 'KINGMD-WEBSITE-SESSION-SECRET-2026-7d87fd1b740f3cc5f7be31b5253852c5');
 const DATA_DIR = String(deploymentConfig.DATA_DIR || (process.env.VERCEL ? path.join('/tmp', 'king-md-data') : path.join(__dirname, 'data')));
-const USERS_FILE = path.join(__dirname, 'data', 'users.json');
+const USERS_FILE = path.join(DATA_DIR, 'users.json');
 const BOTS_FILE = path.join(DATA_DIR, 'bots.json');
 const APP_STATE_FILE = path.join(DATA_DIR, 'app-state.json');
 const PAIR_BRIDGE_KEY = String(deploymentConfig.PAIR_BRIDGE_KEY || 'KINGMD-PAIR-BRIDGE-2026-25d149ee52d161be9b76029bda1267b7');
@@ -66,7 +66,7 @@ function serverStatsConfig() {
 }
 
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 3 * 1024 * 1024 } });
-const SECRET = JWT_SECRET;
+const SECRET = JWT_SECRET || crypto.randomBytes(48).toString('hex');
 
 const SLOTS_PER_SERVER = Number(deploymentConfig.SLOTS_PER_SERVER || 15);
 
@@ -272,8 +272,7 @@ function loadUsers() {
   } catch (_) { return []; }
 }
 
-let users = global.__KING_USERS || loadUsers();
-global.__KING_USERS = users;
+let users = loadUsers();
 users.forEach(u => {
   if (isOwner(u.email, u.phone)) {
     u.isAdmin = true; u.isVerified = true; u.isPremium = true;
@@ -284,7 +283,7 @@ users.forEach(u => {
   if (!u.avatar && u.photo) u.avatar = u.photo;
   if (!u.cover) u.cover = '';
 });
-try { saveJsonFile(USERS_FILE, users); } catch (_) {}
+saveJsonFile(USERS_FILE, users);
 
 let messages = [{
   _id: 'welcome1', username: 'KING MD',
@@ -296,8 +295,9 @@ let typingUsers = new Map();
 let onlineUsers = new Map();
 
 function saveUsers() {
-  global.__KING_USERS = users;
-  try { saveJsonFile(USERS_FILE, users); } catch (_) {}
+  const tmp = USERS_FILE + '.tmp';
+  fs.writeFileSync(tmp, JSON.stringify(users, null, 2), { mode: 0o600 });
+  fs.renameSync(tmp, USERS_FILE);
 }
 
 function publicUser(u) {
@@ -325,7 +325,7 @@ function tokenFor(u) {
   const isAdmin = !!(u.isAdmin || isOwner(u.email, u.phone));
   const isPremium = isPremiumUser(u);
   return jwt.sign(
-    { id: u.id, username: u.username, name: u.name || [u.firstName, u.lastName].filter(Boolean).join(' '), isAdmin, isPremium, isVerified: isAdmin || isPremium, user: publicUser(u) },
+    { id: u.id, username: u.username, isAdmin, isPremium, isVerified: isAdmin || isPremium },
     SECRET, { expiresIn: '30d' }
   );
 }
@@ -359,7 +359,7 @@ function capturePersistentState() {
 }
 function applyPersistentState(data) {
   if (!data || typeof data !== 'object') return;
-  if (Array.isArray(data.users)) { users = data.users; global.__KING_USERS = users; }
+  if (Array.isArray(data.users)) users = data.users;
   if (Array.isArray(data.botRecords)) botRecords = data.botRecords;
   if (Array.isArray(data.servers)) { SERVER_LIST = data.servers; refreshServerUrls(); }
   if (data.botSettings && typeof data.botSettings === 'object') botSettings = data.botSettings;
@@ -739,10 +739,9 @@ app.get('/health', (req, res) => res.json({ status: 'ok', service: 'KING MD V4',
 // ===== AUTH =====
 app.post('/api/auth/register', async (req, res) => {
   try {
-    users = global.__KING_USERS || (global.__KING_USERS = users);
     const b = req.body || {};
     const email = String(b.email || '').trim().toLowerCase();
-    const password = String(b.password || '').trim();
+    const password = String(b.password || '');
     const name = String(b.name || '').trim();
     const phone = normalizePhone(b.phone || b.number || b.whatsapp || '');
     if (!/^\S+@\S+\.\S+$/.test(email)) return res.status(400).json({ success: false, error: 'Enter a valid email address.' });
@@ -777,7 +776,7 @@ app.post('/api/auth/register', async (req, res) => {
       followers: [], following: [], likes: 0, coins: owner ? 9999 : 3,
       adminCoinGrantVersion: owner ? 1 : 0, bots: [],
       createdAt: new Date().toISOString(),
-      botSpaces: Number((global.__KING_ADMIN_PAGE_SETTINGS || {}).defaultBotSpaces || FREE_SLOTS), hideBalance: false, hideFollowers: false, hideFollowing: false, hideLikes: false, apiKeys: []
+      hideBalance: false, hideFollowers: false, hideFollowing: false, hideLikes: false, apiKeys: []
     };
     users.push(u);
     saveUsers();
@@ -788,10 +787,9 @@ app.post('/api/auth/register', async (req, res) => {
 });
 
 app.post('/api/auth/login', async (req, res) => {
-  users = global.__KING_USERS || (global.__KING_USERS = users);
   const b = req.body || {};
   const email = String(b.email || '').trim().toLowerCase();
-  const password = String(b.password || '').trim();
+  const password = String(b.password || '');
   const phone = normalizePhone(b.phone || '');
   const u = users.find(x => (x.email || '').toLowerCase() === email);
   if (!u || !u.password || !(await bcrypt.compare(password, u.password))) {
@@ -939,16 +937,7 @@ app.post('/api/auth/exchange', (req, res) => {
 });
 
 app.post('/api/logout', (req, res) => res.json({ success: true }));
-app.get('/api/me', (req, res) => {
-  const claims = req.user;
-  if (!claims || !claims.id) return res.status(401).json({ success: false, error: 'Please sign in again.' });
-  users = global.__KING_USERS || (global.__KING_USERS = users);
-  const stored = users.find(u => u.id === claims.id);
-  const fromToken = claims.user && typeof claims.user === 'object' ? claims.user : null;
-  const user = stored ? publicUser(stored) : fromToken;
-  if (!user) return res.status(401).json({ success: false, error: 'Please sign in again.' });
-  return res.json({ success: true, user });
-});
+app.get('/api/me', requireUser, (req, res) => res.json({ success: true, user: publicUser(req.account) }));
 
 app.get('/api/onboarding/info', (req, res) => {
   const x = onboarding.get(String(req.query.token || ''));
@@ -1110,18 +1099,16 @@ app.post('/api/users/:username/like', requireUser, (req, res) => {
 // ===== COMMUNITY =====
 const COMMUNITY_SETTINGS_FILE = path.join(DATA_DIR, 'community-settings.json');
 const DEFAULT_COMMUNITY_SETTINGS = { enabled: true, locked: false, lockedAdminOnly: false, giftEnabled: true, lockWithGift: false };
-let communitySettings = global.__KING_COMMUNITY_SETTINGS || { ...DEFAULT_COMMUNITY_SETTINGS, ...(loadJsonFile(COMMUNITY_SETTINGS_FILE, {}) || {}) };
-global.__KING_COMMUNITY_SETTINGS = communitySettings;
-function saveCommunitySettings() { global.__KING_COMMUNITY_SETTINGS = communitySettings; try { saveJsonFile(COMMUNITY_SETTINGS_FILE, communitySettings); } catch (_) {} }
+let communitySettings = { ...DEFAULT_COMMUNITY_SETTINGS, ...(loadJsonFile(COMMUNITY_SETTINGS_FILE, {}) || {}) };
+function saveCommunitySettings() { saveJsonFile(COMMUNITY_SETTINGS_FILE, communitySettings); }
 function isCommunityAdmin(account) { return !!(account && (account.isAdmin || isOwner(account.email, account.phone))); }
-app.get('/api/community/status', (req, res) => { communitySettings = global.__KING_COMMUNITY_SETTINGS || communitySettings; res.set('Cache-Control', 'no-store'); res.json({ success: true, ...DEFAULT_COMMUNITY_SETTINGS, ...communitySettings }); });
+app.get('/api/community/status', (req, res) => res.json({ success: true, ...communitySettings }));
 app.post('/api/admin/community/settings', requireUser, (req, res) => {
   if (!isCommunityAdmin(req.account)) return res.status(403).json({ success: false, error: 'Admin only' });
   const map = { communityEnabled: 'enabled', communityLocked: 'locked', lockedAdminOnly: 'lockedAdminOnly', giftEnabled: 'giftEnabled', lockWithGift: 'lockWithGift' };
   const body = req.body || {};
   const key = Object.keys(map).find(k => Object.prototype.hasOwnProperty.call(body, k));
   if (!key || typeof body[key] !== 'boolean') return res.status(400).json({ success: false, error: 'Invalid community setting' });
-  communitySettings = global.__KING_COMMUNITY_SETTINGS || communitySettings;
   communitySettings[map[key]] = body[key];
   saveCommunitySettings();
   res.json({ success: true, settings: {
@@ -1226,40 +1213,16 @@ app.delete('/api/community/message/:id', requireUser, (req, res) => {
 
 app.post('/api/community/read', (req, res) => res.json({ success: true }));
 
-const BUILTIN_STICKERS = [
-  { id: 'thanks', name: 'Thank you', src: '/stickers/thanks.svg?v=1', builtin: true },
-  { id: 'ok', name: 'Okay', src: '/stickers/ok.svg?v=1', builtin: true },
-  { id: 'lol', name: 'LOL', src: '/stickers/lol.svg?v=1', builtin: true },
-  { id: 'sorry', name: 'Sorry', src: '/stickers/sorry.svg?v=1', builtin: true },
-  { id: 'congrats', name: 'Congrats', src: '/stickers/congrats.svg?v=1', builtin: true }
-];
-const STICKERS_FILE = path.join(DATA_DIR, 'admin-stickers.json');
-let customStickers = global.__KING_ADMIN_STICKERS || loadJsonFile(STICKERS_FILE, []);
-if (!Array.isArray(customStickers)) customStickers = [];
-global.__KING_ADMIN_STICKERS = customStickers;
-function saveCustomStickers() { global.__KING_ADMIN_STICKERS = customStickers; try { saveJsonFile(STICKERS_FILE, customStickers); } catch (_) {} }
-function allStickers() { return [...BUILTIN_STICKERS, ...customStickers]; }
-app.get('/api/community/stickers', (req, res) => res.json({ success: true, stickers: allStickers().filter(x => !x.hidden) }));
-app.get('/api/admin/stickers', requireUser, adminOnly, (req, res) => res.json({ success: true, stickers: allStickers() }));
-app.post('/api/admin/stickers', requireUser, adminOnly, (req, res) => {
-  const body = req.body || {}, name = String(body.name || '').trim(), image = String(body.image || '');
-  if (!name || name.length > 50 || !/^data:image\/(png|jpe?g|webp|gif);base64,/i.test(image) || image.length > 2800000) return res.status(400).json({ success: false, error: 'Enter a sticker name and an image under 2 MB.' });
-  const sticker = { id: crypto.randomUUID(), name, src: image, premium: !!body.premium, builtin: false, hidden: false };
-  customStickers.push(sticker); saveCustomStickers(); res.status(201).json({ success: true, sticker });
-});
-app.patch('/api/admin/stickers/:id', requireUser, adminOnly, (req, res) => {
-  const sticker = customStickers.find(x => String(x.id) === String(req.params.id));
-  if (!sticker) return res.status(404).json({ success: false, error: 'Custom sticker not found.' });
-  const body = req.body || {};
-  if (typeof body.premium === 'boolean') sticker.premium = body.premium;
-  if (typeof body.hidden === 'boolean') sticker.hidden = body.hidden;
-  saveCustomStickers(); res.json({ success: true, sticker });
-});
-app.delete('/api/admin/stickers/:id', requireUser, adminOnly, (req, res) => {
-  const sticker = customStickers.find(x => String(x.id) === String(req.params.id));
-  if (!sticker) return res.status(404).json({ success: false, error: 'Custom sticker not found.' });
-  sticker.hidden = true; saveCustomStickers(); res.json({ success: true });
-});
+app.get('/api/community/stickers', (req, res) => res.json({
+  success: true,
+  stickers: [
+    { id: 'thanks', name: 'Thank you', src: '/stickers/thanks.svg?v=1' },
+    { id: 'ok', name: 'Okay', src: '/stickers/ok.svg?v=1' },
+    { id: 'lol', name: 'LOL', src: '/stickers/lol.svg?v=1' },
+    { id: 'sorry', name: 'Sorry', src: '/stickers/sorry.svg?v=1' },
+    { id: 'congrats', name: 'Congrats', src: '/stickers/congrats.svg?v=1' }
+  ]
+}));
 
 app.post('/api/admin/community/pin/:id', requireUser, (req, res) => {
   const isAdmin = !!(req.account.isAdmin || isOwner(req.account.email, req.account.phone));
@@ -1629,23 +1592,33 @@ app.get('/sessions', async (req, res) => {
 });
 
 app.get('/api/admin/monitoring', requireUser, adminOnly, async (req, res) => {
-  const localBots = uniqueBots().map(b => ({ ...b, number: normalizePhone(b.number), state: normalizeBotState(b.state) }));
-  const perServer = await Promise.all(SERVER_LIST.map(async (server, i) => {
-    const base = String(server && server.url || '').replace(/\/+$/, '');
-    if (!base || server.enabled === false || !/^https:\/\//i.test(base)) return { server: server.name || ('KING MD Engine ' + (i + 1)), healthy: false, alive: 0, dead: 0, ms: 0 };
-    const started = Date.now();
-    try {
-      const response = await fetch(base + '/api/count', { headers: { 'content-type': 'application/json', 'x-pair-bridge-key': PAIR_BRIDGE_KEY }, signal: AbortSignal.timeout(5000) });
-      const raw = await response.text(); let data = {};
-      try { data = raw ? JSON.parse(raw) : {}; } catch (_) { throw new Error('Engine returned non-JSON'); }
-      if (!response.ok || data.success === false) throw new Error(data.error || 'Engine unavailable');
-      return { server: server.name || ('KING MD Engine ' + (i + 1)), healthy: true, alive: Number(data.total || data.count || 0), dead: 0, ms: Date.now() - started };
-    } catch (_) { return { server: server.name || ('KING MD Engine ' + (i + 1)), healthy: false, alive: 0, dead: 0, ms: Date.now() - started }; }
-  }));
-  const alive = localBots.filter(b => b.state === 'online').length, dead = localBots.length - alive;
-  const healthyServers = perServer.filter(x => x.healthy).length;
-  res.json({ success: true, alive, dead, total: localBots.length, avgMs: perServer.length ? Math.round(perServer.reduce((n, x) => n + x.ms, 0) / perServer.length) : 0, healthyServers, totalServers: perServer.length, perServer, statusUnavailable: healthyServers === 0, source: 'saved-sessions-and-live-engine-health' });
+  try {
+    const fleet = await readFleetStatus();
+    const sessions = uniqueBots().map(b => ({
+      ...b, number: normalizePhone(b.number),
+      state: fleet.bots[normalizePhone(b.number)] ? fleet.bots[normalizePhone(b.number)].state : normalizeBotState(b.state)
+    }));
+    const alive = sessions.filter(b => b.state === 'online').length;
+    const dead = sessions.length - alive;
+    sessions.forEach(b => {
+      const rec = botRecords.find(x => normalizePhone(x.number) === b.number);
+      if (rec) rec.state = b.state;
+    });
+    saveJsonFile(BOTS_FILE, botRecords);
+    const perServer = await Promise.all(ENGINE_URLS.map(async (base, i) => {
+      try {
+        const d = await fetchFromEngine(base, '/api/count');
+        return { server: 'KING MD Engine ' + (i + 1), healthy: true, alive: Number(d.total || 0), dead: 0, ms: fleet.ms };
+      } catch (_) {
+        return { server: 'KING MD Engine ' + (i + 1), healthy: false, alive: 0, dead: 0, ms: 0 };
+      }
+    }));
+    res.json({ success: true, alive, dead, total: sessions.length, avgMs: fleet.ms, healthyServers: perServer.filter(x => x.healthy).length, totalServers: serverStatsConfig().totalServers, perServer });
+  } catch (e) {
+    res.status(502).json({ success: false, error: 'WhatsApp engine status unavailable: ' + e.message });
+  }
 });
+
 app.post('/api/admin/monitoring/purge-dead', requireUser, adminOnly, async (req, res) => {
   try {
     const fleet = await readFleetStatus();
@@ -1818,68 +1791,7 @@ app.delete('/api/notifications/:id', requireUser, (req, res) => {
   res.json({ success: true });
 });
 
-const PAGE_TOGGLE_FILE = path.join(DATA_DIR, 'page-toggles.json');
-const DEFAULT_PAGE_TOGGLES = { channelReact: true, channelVote: true, manageBot: true, referEarn: true };
-let pageToggles = global.__KING_PAGE_TOGGLES || { ...DEFAULT_PAGE_TOGGLES, ...(loadJsonFile(PAGE_TOGGLE_FILE, {}) || {}) };
-global.__KING_PAGE_TOGGLES = pageToggles;
-function savePageToggles() { global.__KING_PAGE_TOGGLES = pageToggles; try { saveJsonFile(PAGE_TOGGLE_FILE, pageToggles); } catch (_) {} }
-const ADMIN_PAGE_SETTINGS_FILE = path.join(DATA_DIR, 'admin-page-settings.json');
-const DEFAULT_ADMIN_PAGE_SETTINGS = { maintenanceMode: false, paymentsOff: false, ads: { banner: false, popunder: false, socialbar: false, adcoin: false }, app: { disabled: false, useSite: false }, defaultBotSpaces: 3, freeLimits: { react: 10, vote: 5 } };
-let adminPageSettings = global.__KING_ADMIN_PAGE_SETTINGS || { ...DEFAULT_ADMIN_PAGE_SETTINGS, ...(loadJsonFile(ADMIN_PAGE_SETTINGS_FILE, {}) || {}) };
-adminPageSettings.ads = { ...DEFAULT_ADMIN_PAGE_SETTINGS.ads, ...(adminPageSettings.ads || {}) };
-adminPageSettings.app = { ...DEFAULT_ADMIN_PAGE_SETTINGS.app, ...(adminPageSettings.app || {}) };
-adminPageSettings.freeLimits = { ...DEFAULT_ADMIN_PAGE_SETTINGS.freeLimits, ...(adminPageSettings.freeLimits || {}) };
-global.__KING_ADMIN_PAGE_SETTINGS = adminPageSettings;
-function saveAdminPageSettings() { global.__KING_ADMIN_PAGE_SETTINGS = adminPageSettings; try { saveJsonFile(ADMIN_PAGE_SETTINGS_FILE, adminPageSettings); } catch (_) {} }
-app.get('/api/pages/status', (_req, res) => {
-  pageToggles = global.__KING_PAGE_TOGGLES || pageToggles;
-  adminPageSettings = global.__KING_ADMIN_PAGE_SETTINGS || adminPageSettings;
-  res.set('Cache-Control', 'no-store');
-  res.json({ success: true, pages: { ...DEFAULT_PAGE_TOGGLES, ...pageToggles }, maintenance: adminPageSettings.maintenanceMode, maintenanceMode: adminPageSettings.maintenanceMode, paymentsOff: adminPageSettings.paymentsOff, ads: { ...adminPageSettings.ads }, app: { ...adminPageSettings.app }, defaultBotSpaces: adminPageSettings.defaultBotSpaces, freeLimits: { ...adminPageSettings.freeLimits }, turnstileSiteKey: null });
-});
-app.post('/api/admin/maintenance/toggle', requireUser, adminOnly, (req, res) => {
-  adminPageSettings.maintenanceMode = !adminPageSettings.maintenanceMode; saveAdminPageSettings();
-  res.json({ success: true, maintenanceMode: adminPageSettings.maintenanceMode });
-});
-app.post('/api/admin/payments/toggle', requireUser, adminOnly, (req, res) => {
-  adminPageSettings.paymentsOff = !adminPageSettings.paymentsOff; saveAdminPageSettings();
-  res.json({ success: true, paymentsOff: adminPageSettings.paymentsOff });
-});
-app.post('/api/admin/ads/:kind/toggle', requireUser, adminOnly, (req, res) => {
-  const kind = String(req.params.kind || '');
-  if (!Object.prototype.hasOwnProperty.call(DEFAULT_ADMIN_PAGE_SETTINGS.ads, kind)) return res.status(400).json({ success: false, error: 'Unknown ad type.' });
-  adminPageSettings.ads[kind] = !adminPageSettings.ads[kind]; saveAdminPageSettings();
-  res.json({ success: true, ads: { ...adminPageSettings.ads } });
-});
-app.post('/api/admin/app-config', requireUser, adminOnly, (req, res) => {
-  const body = req.body || {}; let changed = false;
-  for (const key of ['disabled', 'useSite']) if (typeof body[key] === 'boolean') { adminPageSettings.app[key] = body[key]; changed = true; }
-  if (!changed) return res.status(400).json({ success: false, error: 'No valid app setting supplied.' });
-  saveAdminPageSettings(); res.json({ success: true, app: { ...adminPageSettings.app } });
-});
-app.post('/api/admin/settings/default-bot-spaces', requireUser, adminOnly, (req, res) => {
-  const value = Number((req.body || {}).value), applyToExisting = !!((req.body || {}).applyToExisting);
-  if (!Number.isInteger(value) || value < 1 || value > 50) return res.status(400).json({ success: false, error: 'Bot spaces must be a whole number from 1 to 50.' });
-  adminPageSettings.defaultBotSpaces = value; saveAdminPageSettings();
-  let appliedToExisting = 0;
-  if (applyToExisting) { users.forEach(u => { if (!isPremiumUser(u) && !isOwner(u.email, u.phone)) { u.botSpaces = value; appliedToExisting++; } }); saveUsers(); }
-  res.json({ success: true, value, appliedToExisting });
-});
-app.get('/api/admin/free-limits', requireUser, adminOnly, (_req, res) => res.json({ success: true, ...adminPageSettings.freeLimits, max: 50 }));
-app.post('/api/admin/free-limits', requireUser, adminOnly, (req, res) => {
-  const react = Number((req.body || {}).react), vote = Number((req.body || {}).vote);
-  if (!Number.isInteger(react) || !Number.isInteger(vote) || react < 0 || vote < 0 || react > 50 || vote > 50) return res.status(400).json({ success: false, error: 'Limits must be whole numbers from 0 to 50.' });
-  adminPageSettings.freeLimits = { react, vote }; saveAdminPageSettings(); res.json({ success: true, react, vote, max: 50 });
-});
-app.post('/api/admin/pages/toggle', requireUser, adminOnly, (req, res) => {
-  const key = String((req.body || {}).page || '');
-  if (!Object.prototype.hasOwnProperty.call(DEFAULT_PAGE_TOGGLES, key)) return res.status(400).json({ success: false, error: 'Unknown page.' });
-  pageToggles = global.__KING_PAGE_TOGGLES || pageToggles;
-  const requested = (req.body || {}).enabled;
-  pageToggles[key] = typeof requested === 'boolean' ? requested : !pageToggles[key];
-  savePageToggles();
-  res.json({ success: true, page: key, enabled: pageToggles[key], pages: { ...pageToggles } });
-});
+app.get('/api/pages/status', (_req, res) => res.json({ success: true, pages: {}, turnstileSiteKey: null, maintenance: false }));
 
 app.post('/api/channel-react/premium-link', requireUser, (req, res) => {
   const number = normalizePhone(req.body && req.body.number);
@@ -1960,14 +1872,13 @@ app.get('/api/premium/overview', requireUser, (req, res) => {
 });
 
 app.get('/api/premium/pay-info', requireUser, (req, res) => {
-  res.json({ success: true, number: req.account.phone || '', premiumUntil: req.account.premiumUntil || req.account.proPlanUntil || null, paymentsOff: !!((global.__KING_ADMIN_PAGE_SETTINGS || {}).paymentsOff), maxMonths: 2, options: WORLD_COUNTRIES });
+  res.json({ success: true, number: req.account.phone || '', premiumUntil: req.account.premiumUntil || req.account.proPlanUntil || null, paymentsOff: false, maxMonths: 2, options: WORLD_COUNTRIES });
 });
 
 app.get('/api/pay/countries', (req, res) => { res.json({ success: true, countries: WORLD_COUNTRIES }); });
 app.get('/api/pay/packs', (req, res) => { res.json({ success: true, packs: COIN_PACKS }); });
 
 app.post('/api/premium/pay/initiate', requireUser, (req, res) => {
-  if ((global.__KING_ADMIN_PAGE_SETTINGS || {}).paymentsOff) return res.status(403).json({ success: false, error: 'Payments are temporarily disabled.' });
   const { country, months, number } = req.body || {};
   if (country && country !== 'KE') return res.json({ success: false, error: 'Only Kenya M-Pesa is live. Others coming soon.', comingSoon: true });
   let clean = normalizePhone(number || req.account.phone || '');
@@ -1986,7 +1897,6 @@ app.post('/api/premium/pay/initiate', requireUser, (req, res) => {
 });
 
 app.post('/api/mpesa/stk', requireUser, (req, res) => {
-  if ((global.__KING_ADMIN_PAGE_SETTINGS || {}).paymentsOff) return res.status(403).json({ success: false, error: 'Payments are temporarily disabled.' });
   const { phone, amount, coins } = req.body || {};
   let clean = normalizePhone(phone || req.account.phone || '');
   if (!/^254\d{9}$/.test(clean)) return res.json({ success: false, error: 'Wrong number! Use 254726476468' });
@@ -2036,7 +1946,6 @@ app.get('/api/mpesa/status/:id', requireUser, (req, res) => {
 });
 
 app.post('/api/premium/refill/initiate', requireUser, (req, res) => {
-  if ((global.__KING_ADMIN_PAGE_SETTINGS || {}).paymentsOff) return res.status(403).json({ success: false, error: 'Payments are temporarily disabled.' });
   res.json({ success: false, error: 'Refill coming soon', comingSoon: true });
 });
 
@@ -2229,28 +2138,6 @@ app.post('/api/poll-vote/send', requireUser, async (req, res) => {
   } catch (_) {
     return res.json({ success: false, error: 'Network error' });
   }
-});
-
-app.get('/api/tasks', requireUser, (req, res) => {
-  const last = Number(req.account.lastDailySpinAt || 0);
-  const canSpin = !last || Date.now() >= last + 86400000;
-  const nextSpinAt = canSpin ? null : new Date(last + 86400000).toISOString();
-  const segments = [{ id: 'coin1', label: '1 Coin' }, { id: 'coin2', label: '2 Coins' }, { id: 'coin3', label: '3 Coins' }, { id: 'respin', label: 'Try again' }, { id: 'none', label: 'Nothing' }, { id: 'coin1', label: '1 Coin' }, { id: 'coin2', label: '2 Coins' }, { id: 'coin1', label: '1 Coin' }];
-  res.set('Cache-Control', 'no-store');
-  res.json({ success: true, oneTime: [], spin: { canSpin, respin: false, todayPrize: req.account.lastDailySpinPrize || null, nextSpinAt, adWait: 10, segments }, adcoin: { on: false, perCoin: 5, progress: 0, done: false, maxCoins: 0, coinsToday: 0, wait: 10 } });
-});
-app.post('/api/spin', requireUser, (req, res) => {
-  const now = Date.now(), last = Number(req.account.lastDailySpinAt || 0);
-  if (last && now < last + 86400000) return res.status(429).json({ success: false, error: 'Your daily spin has already been used.' });
-  const prizes = ['coin1', 'coin2', 'coin3', 'respin', 'none', 'coin1', 'coin2', 'coin1'];
-  const segment = Math.max(0, Math.min(prizes.length - 1, Number((req.body || {}).segment) || 0));
-  const prize = prizes[segment], earned = ({ coin1: 1, coin2: 2, coin3: 3 })[prize] || 0;
-  req.account.coins = Number(req.account.coins || 0) + earned;
-  req.account.lastDailySpinAt = prize === 'respin' ? 0 : now;
-  req.account.lastDailySpinPrize = prize;
-  saveUsers();
-  const labels = { coin1: '1 Coin', coin2: '2 Coins', coin3: '3 Coins', respin: 'Try again', none: 'Nothing' };
-  res.json({ success: true, prize, label: labels[prize], respin: prize === 'respin', coins: req.account.coins, earned, nextSpinAt: prize === 'respin' ? null : new Date(now + 86400000).toISOString() });
 });
 
 app.post('/api/tasks/claim', requireUser, (req, res) => {
