@@ -20,16 +20,16 @@ app.use(express.urlencoded({ extended: true }));
 app.use(express.static(path.join(__dirname, 'public')));
 
 const PORT = process.env.PORT || 10000;
-const APP_URL = String(deploymentConfig.APP_URL || (process.env.VERCEL_URL ? 'https://' + process.env.VERCEL_URL : '')).replace(/\/+$/, '');
-const JWT_SECRET = String(deploymentConfig.JWT_SECRET || (process.env.VERCEL ? '' : 'local-development-only-change-this-secret'));
+const APP_URL = String(deploymentConfig.APP_URL || process.env.APP_URL || (process.env.VERCEL_URL ? 'https://' + process.env.VERCEL_URL : '')).replace(/\/+$/, '');
+const JWT_SECRET = String(deploymentConfig.JWT_SECRET || process.env.JWT_SECRET || (process.env.VERCEL ? '' : 'local-development-only-change-this-secret'));
 const DATA_DIR = String(deploymentConfig.DATA_DIR || (process.env.VERCEL ? path.join('/tmp', 'king-md-data') : path.join(__dirname, 'data')));
 const USERS_FILE = path.join(DATA_DIR, 'users.json');
 const BOTS_FILE = path.join(DATA_DIR, 'bots.json');
 const APP_STATE_FILE = path.join(DATA_DIR, 'app-state.json');
-const PAIR_BRIDGE_KEY = String(deploymentConfig.PAIR_BRIDGE_KEY || (process.env.VERCEL ? '' : 'local-development-pair-bridge-key'));
+const PAIR_BRIDGE_KEY = String(deploymentConfig.PAIR_BRIDGE_KEY || process.env.PAIR_BRIDGE_KEY || (process.env.VERCEL ? '' : 'local-development-pair-bridge-key'));
 fs.mkdirSync(DATA_DIR, { recursive: true });
 const SERVERS_FILE = path.join(DATA_DIR, 'servers.json');
-const DEFAULT_ENGINE_URLS = (deploymentConfig.SERVERS || deploymentConfig.ENGINE_URLS || deploymentConfig.ENGINE_URL || '')
+const DEFAULT_ENGINE_URLS = (deploymentConfig.SERVERS || process.env.SERVERS || deploymentConfig.ENGINE_URLS || process.env.ENGINE_URLS || deploymentConfig.ENGINE_URL || process.env.ENGINE_URL || '')
   .split(',').map(s => s.trim().replace(/\/+$/, '')).filter(Boolean);
 let SERVER_LIST = loadJsonFile(SERVERS_FILE, null);
 if (!Array.isArray(SERVER_LIST) || !SERVER_LIST.length) {
@@ -760,8 +760,8 @@ app.post('/request-pairing', async (req, res) => {
 });
 
 // ===== HEALTH =====
-app.get('/api/health', (req, res) => res.json({ status: 'ok', service: 'KING MD V4', deployment: process.env.VERCEL ? 'vercel' : 'node', engineConfigured: ENGINE_URLS.length > 0, bridgeKeyConfigured: Boolean(PAIR_BRIDGE_KEY), engineCount: ENGINE_URLS.length }));
-app.get('/health', (req, res) => res.json({ status: 'ok', service: 'KING MD V4', engineConfigured: ENGINE_URLS.length > 0, bridgeKeyConfigured: Boolean(PAIR_BRIDGE_KEY), engineCount: ENGINE_URLS.length }));
+app.get('/api/health', (req, res) => res.json({ status: 'ok', service: 'KING MD V4', deployment: process.env.VERCEL ? 'vercel' : 'node', authConfigured: Boolean(JWT_SECRET), engineConfigured: ENGINE_URLS.length > 0, bridgeKeyConfigured: Boolean(PAIR_BRIDGE_KEY), engineCount: ENGINE_URLS.length }));
+app.get('/health', (req, res) => res.json({ status: 'ok', service: 'KING MD V4', authConfigured: Boolean(JWT_SECRET), engineConfigured: ENGINE_URLS.length > 0, bridgeKeyConfigured: Boolean(PAIR_BRIDGE_KEY), engineCount: ENGINE_URLS.length }));
 
 // ===== AUTH =====
 app.post('/api/auth/register', async (req, res) => {
