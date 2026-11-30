@@ -3599,7 +3599,7 @@ body[data-theme=light] .eh-track{background:#e6e8f2;border-color:#d4d6e5;box-sha
   <button class="mc-close" onclick="A._closeLoginModal()"><i class="fas fa-times"></i></button>
   <div class="brand-logo"><img src="/assets/logo.png" alt="KING MD"></div>
   <div class="mt" style="text-align:center">Welcome to KING MD V4</div>
-  <div class="ms" style="text-align:center;margin-bottom:.9rem" id="loginModalMsg">Sign in, or create your account in one tap.</div>
+  <div class="ms" style="text-align:center;margin-bottom:.9rem" id="loginModalMsg">Sign in or create an account with your email and password.</div>
   <div id="rememberedLogin" style="display:none;margin-top:.4rem"></div>
   <form id="emailAccountForm" onsubmit="A.emailAuth(event)" style="display:grid;gap:.65rem;margin:.7rem 0">
     <div class="fg" id="emailNameWrap"><label class="fl">Full name</label><input id="emailAccountName" class="fi" autocomplete="name" placeholder="Your full name"></div>
@@ -7328,7 +7328,7 @@ const A = {
   // Installed app: back to the app screens (the Admin panel is the only page of the site that is used there)
   appHome() { try { sessionStorage.removeItem('eh_site'); } catch (_) {} location.href = '/app.html'; },
 
-  _LOGIN_MSG_DEFAULT: "Sign in, or create your account in one tap.",
+  _LOGIN_MSG_DEFAULT: "Sign in or create an account with your email and password.",
 
   _resetLoginModalMsg() {
     const ms = document.getElementById('loginModalMsg');
@@ -8003,8 +8003,8 @@ async _doPair() {
     finally { btn.disabled = false; btn.innerHTML = this.emailMode === 'register' ? '<i class="fas fa-user-plus"></i> Create Account' : '<i class="fas fa-sign-in-alt"></i> Sign In'; }
   },
 
-  // V5: OAuth-only sign in — replaces password login/register. Sends the
-  // browser to the backend, which redirects to the provider, then back to
+  // Optional OAuth sign in. Sends the browser to the backend, which redirects
+  // to the provider, then back to
   // us with ?authCode=... (a one-time code, swapped for the sign-in; see _handleOAuthRedirect, called from init()).
   openOAuth(provider, loginHint) {
     const params = new URLSearchParams();
