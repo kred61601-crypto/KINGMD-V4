@@ -8,7 +8,6 @@ const crypto = require('crypto');
 const jwt = require('jsonwebtoken');
 const bcrypt = require('bcryptjs');
 const multer = require('multer');
-const mongoose = require('mongoose');
 
 let deploymentConfig = {};
 try { deploymentConfig = require('./config'); } catch (_) {
@@ -309,7 +308,6 @@ function publicUser(u) {
   x.photo = u.photo || u.avatar || '';
   x.cover = u.cover || '';
   x.isAdmin = !!(u.isAdmin || isOwner(u.email, u.phone));
-  x.role = isOwner(u.email, u.phone) ? 'owner' : (u.isAdmin ? 'admin' : (u.role || 'user'));
   x.isPremium = isPremiumUser(u);
   x.proPlan = x.isPremium;
   x.isVerified = !!(x.isAdmin || x.isPremium);
@@ -423,50 +421,6 @@ function persistPersistentState() {
   stateWriteQueue = stateWriteQueue.catch(() => {}).then(() => saveJsonFile(APP_STATE_FILE, payload));
   return stateWriteQueue;
 }
-// MongoDB-backed durable snapshot. Existing Mongo data always wins over local seed files.
-const MONGODB_URI = String(deploymentConfig.MONGODB_URI || '').trim();
-const APP_VERSION = '1.0.2';
-const stateSchema = new mongoose.Schema({ key: { type: String, unique: true }, payload: mongoose.Schema.Types.Mixed }, { versionKey: false });
-const StateModel = mongoose.models.KingAppState || mongoose.model('KingAppState', stateSchema);
-let mongoReady = null;
-let mongoLoaded = false;
-let mongoWriteQueue = Promise.resolve();
-async function ensureMongoState() {
-  if (!MONGODB_URI) throw new Error('MongoDB is not configured. Add MONGODB_URI to config.js.');
-  if (!mongoReady) mongoReady = mongoose.connect(MONGODB_URI, { serverSelectionTimeoutMS: 10000 }).then(async () => {
-    const doc = await StateModel.findOne({ key: 'main' }).lean();
-    if (doc && doc.payload) applyPersistentState(doc.payload);
-    else await StateModel.updateOne({ key: 'main' }, { $setOnInsert: { payload: capturePersistentState() } }, { upsert: true });
-    mongoLoaded = true;
-  }).catch(err => { mongoReady = null; throw err; });
-  await mongoReady;
-}
-async function persistMongoState() {
-  if (!mongoLoaded) return;
-  const payload = capturePersistentState();
-  mongoWriteQueue = mongoWriteQueue.catch(() => {}).then(() => StateModel.updateOne({ key: 'main' }, { $set: { payload } }, { upsert: true }));
-  await mongoWriteQueue;
-}
-app.use(async (req, res, next) => {
-  try {
-    await ensureMongoState();
-    // Persist mutations before returning JSON so serverless suspension cannot drop writes.
-    const sendJson = res.json.bind(res);
-    res.json = function (payload) {
-      persistMongoState().then(() => sendJson(payload)).catch(err => {
-        console.error('MongoDB state save failed:', err.message);
-        if (!res.headersSent) sendJson({ success: false, error: 'Could not save application data.' });
-      });
-      return res;
-    };
-    next();
-  } catch (err) {
-    console.error('MongoDB unavailable:', err.message);
-    if (req.path.startsWith('/api')) return res.status(503).json({ success: false, error: 'Database unavailable. Check MONGODB_URI in config.js.' });
-    return res.status(503).send('Database unavailable. Check MongoDB configuration.');
-  }
-});
-
 app.use((req, res, next) => next());
 
 app.use(auth);
@@ -1160,20 +1114,21 @@ let communitySettings = global.__KING_COMMUNITY_SETTINGS || { ...DEFAULT_COMMUNI
 global.__KING_COMMUNITY_SETTINGS = communitySettings;
 function saveCommunitySettings() { global.__KING_COMMUNITY_SETTINGS = communitySettings; try { saveJsonFile(COMMUNITY_SETTINGS_FILE, communitySettings); } catch (_) {} }
 function isCommunityAdmin(account) { return !!(account && (account.isAdmin || isOwner(account.email, account.phone))); }
-app.get('/api/community/status', (req, res) => { communitySettings = global.__KING_COMMUNITY_SETTINGS || communitySettings; res.set('Cache-Control', 'no-store'); res.json({ success: true, ...DEFAULT_COMMUNITY_SETTINGS, ...communitySettings, chatEnabled: communitySettings.enabled !== false, giftsEnabled: communitySettings.giftEnabled !== false }); });
+app.get('/api/community/status', (req, res) => { communitySettings = global.__KING_COMMUNITY_SETTINGS || communitySettings; res.set('Cache-Control', 'no-store'); res.json({ success: true, ...DEFAULT_COMMUNITY_SETTINGS, ...communitySettings }); });
 app.post('/api/admin/community/settings', requireUser, (req, res) => {
-  if (!isOwner(req.account.email, req.account.phone)) return res.status(403).json({ success: false, error: 'Owner only' });
+  if (!isCommunityAdmin(req.account)) return res.status(403).json({ success: false, error: 'Admin only' });
+  const map = { communityEnabled: 'enabled', communityLocked: 'locked', lockedAdminOnly: 'lockedAdminOnly', giftEnabled: 'giftEnabled', lockWithGift: 'lockWithGift' };
   const body = req.body || {};
-  if (typeof body.chatEnabled === 'boolean') communitySettings.enabled = body.chatEnabled;
-  if (typeof body.giftsEnabled === 'boolean') communitySettings.giftEnabled = body.giftsEnabled;
-  if (typeof body.communityEnabled === 'boolean') communitySettings.enabled = body.communityEnabled;
-  if (typeof body.giftEnabled === 'boolean') communitySettings.giftEnabled = body.giftEnabled;
-  if (typeof body.communityLocked === 'boolean') communitySettings.locked = body.communityLocked;
-  if (typeof body.lockedAdminOnly === 'boolean') communitySettings.lockedAdminOnly = body.lockedAdminOnly;
-  if (typeof body.lockWithGift === 'boolean') communitySettings.lockWithGift = body.lockWithGift;
-  if (!Object.keys(body).length) return res.status(400).json({success:false,error:'No settings supplied'});
+  const key = Object.keys(map).find(k => Object.prototype.hasOwnProperty.call(body, k));
+  if (!key || typeof body[key] !== 'boolean') return res.status(400).json({ success: false, error: 'Invalid community setting' });
+  communitySettings = global.__KING_COMMUNITY_SETTINGS || communitySettings;
+  communitySettings[map[key]] = body[key];
   saveCommunitySettings();
-  res.json({ success: true, chatEnabled: communitySettings.enabled !== false, giftsEnabled: communitySettings.giftEnabled !== false, settings: { communityEnabled: communitySettings.enabled, communityLocked: communitySettings.locked, lockedAdminOnly: communitySettings.lockedAdminOnly, giftEnabled: communitySettings.giftEnabled, lockWithGift: communitySettings.lockWithGift } });
+  res.json({ success: true, settings: {
+    communityEnabled: communitySettings.enabled, communityLocked: communitySettings.locked,
+    lockedAdminOnly: communitySettings.lockedAdminOnly, giftEnabled: communitySettings.giftEnabled,
+    lockWithGift: communitySettings.lockWithGift
+  }});
 });
 
 app.get('/api/community/messages', (req, res) => {
@@ -2276,7 +2231,7 @@ app.post('/api/poll-vote/send', requireUser, async (req, res) => {
   }
 });
 
-app.get('/api/tasks', requireUser, (req, res, next) => { return next(); /* legacy response replaced by durable task route below */
+app.get('/api/tasks', requireUser, (req, res) => {
   const last = Number(req.account.lastDailySpinAt || 0);
   const canSpin = !last || Date.now() >= last + 86400000;
   const nextSpinAt = canSpin ? null : new Date(last + 86400000).toISOString();
@@ -2516,38 +2471,6 @@ app.post('/api/bot/command', async (req, res) => {
   } catch (_) {}
   res.json({ success: true, message: 'Command sent' });
 });
-
-// ===== KING MD V4 1.0.2: ADMIN, TASKS, COMMUNITY, REDEEM AND VERSION =====
-let customTasks = [];
-let redeemCodes = [];
-let maintenanceEnabled = false;
-let appMeta = { key: 'app_version', version: APP_VERSION };
-function versionAtLeast(current, target) { const a=String(current||'0').split('.').map(Number), b=String(target).split('.').map(Number); for(let i=0;i<Math.max(a.length,b.length);i++){const x=a[i]||0,y=b[i]||0;if(x>y)return true;if(x<y)return false;}return true; }
-// Extend durable snapshot without discarding fields from earlier deployments.
-const _capturePersistentState = capturePersistentState;
-capturePersistentState = function () { return { ..._capturePersistentState(), customTasks, redeemCodes, maintenanceEnabled, appMeta }; };
-const _applyPersistentState = applyPersistentState;
-applyPersistentState = function (data) { _applyPersistentState(data); if (Array.isArray(data.customTasks)) customTasks = data.customTasks; if (Array.isArray(data.redeemCodes)) redeemCodes = data.redeemCodes; if (typeof data.maintenanceEnabled === 'boolean') maintenanceEnabled = data.maintenanceEnabled; if (data.appMeta && typeof data.appMeta === 'object') appMeta = data.appMeta; };
-function ownerOnly(req, res, next) { if (!req.account || !isOwner(req.account.email, req.account.phone)) return res.status(403).json({ success:false, error:'Owner only' }); next(); }
-function normalizeOwner(u) { if (u && isOwner(u.email,u.phone)) { u.isAdmin=true; u.role='owner'; u.isPremium=true; u.isVerified=true; } return u; }
-users.forEach(normalizeOwner);
-app.get('/api/version', (req,res) => { if(!versionAtLeast(appMeta.version, APP_VERSION)) appMeta.version=APP_VERSION; res.set('Cache-Control','no-store'); res.json({success:true,version:appMeta.version}); });
-app.get('/api/admin/tasks', requireUser, ownerOnly, (req,res)=>res.json({success:true,tasks:customTasks}));
-app.get('/api/admin/settings', requireUser, ownerOnly, (req,res) => res.json({success:true,maintenanceEnabled,communitySettings,version:appMeta.version}));
-app.post('/api/admin/give-coins', requireUser, ownerOnly, (req,res) => { const email=String(req.body.email||'').trim().toLowerCase(); const amount=Number(req.body.amount); const u=users.find(x=>String(x.email||'').toLowerCase()===email); if(!u||!Number.isSafeInteger(amount)||amount<1||amount>1000000) return res.status(400).json({success:false,error:'Valid email and positive coin amount required'}); u.coins=Number(u.coins||0)+amount; saveUsers(); res.json({success:true,coins:u.coins,user:publicUser(u)}); });
-app.post('/api/admin/toggle-premium', requireUser, ownerOnly, (req,res) => { const u=users.find(x=>String(x.email||'').toLowerCase()===String(req.body.email||'').toLowerCase()); if(!u)return res.status(404).json({success:false,error:'User not found'}); u.isPremium=isOwner(u.email,u.phone)?true:!!req.body.isPremium; u.proPlan=u.isPremium; saveUsers(); res.json({success:true,isPremium:isPremiumUser(u)}); });
-app.post('/api/admin/toggle-admin', requireUser, ownerOnly, (req,res) => { const u=users.find(x=>String(x.email||'').toLowerCase()===String(req.body.email||'').toLowerCase()); if(!u)return res.status(404).json({success:false,error:'User not found'}); if(isOwner(u.email,u.phone)) return res.json({success:true,isAdmin:true,role:'owner'}); u.isAdmin=!!req.body.isAdmin; u.role=u.isAdmin?'admin':'user'; saveUsers(); res.json({success:true,isAdmin:u.isAdmin}); });
-app.post('/api/admin/toggle-maintenance', requireUser, ownerOnly, (req,res) => { maintenanceEnabled=!!req.body.enabled; res.json({success:true,enabled:maintenanceEnabled}); });
-app.post('/api/admin/tasks', requireUser, ownerOnly, (req,res) => { const title=String(req.body.title||'').trim().slice(0,120), reward=Number(req.body.reward); if(!title||!Number.isSafeInteger(reward)||reward<1||reward>100000) return res.status(400).json({success:false,error:'Valid title and reward required'}); const task={id:crypto.randomBytes(10).toString('hex'),title,reward,createdAt:new Date().toISOString(),active:true}; customTasks.push(task); res.json({success:true,task}); });
-app.get('/api/tasks', requireUser, (req,res,next) => { const last=Number(req.account.lastDailySpinAt||0); const canSpin=!last||Date.now()>=last+86400000; const segments=[{id:'coin1',label:'1 Coin'},{id:'coin2',label:'2 Coins'},{id:'coin3',label:'3 Coins'},{id:'respin',label:'Try again'},{id:'none',label:'Nothing'},{id:'coin1',label:'1 Coin'},{id:'coin2',label:'2 Coins'},{id:'coin1',label:'1 Coin'}]; res.set('Cache-Control','no-store'); res.json({success:true,oneTime:customTasks.filter(t=>t.active!==false).map(t=>({...t,completed:(req.account.completedTasks||[]).includes(t.id)})),spin:{canSpin,resPin:false,respin:false,todayPrize:req.account.lastDailySpinPrize||null,nextSpinAt:canSpin?null:new Date(last+86400000).toISOString(),adWait:10,segments},adcoin:{on:false,perCoin:5,progress:0,done:false,maxCoins:0,coinsToday:0,wait:10}}); });
-app.post('/api/tasks/complete', requireUser, (req,res) => { const id=String(req.body.taskId||''); const task=customTasks.find(t=>t.id===id&&t.active!==false); if(!task)return res.status(404).json({success:false,error:'Task not found'}); if(!Array.isArray(req.account.completedTasks))req.account.completedTasks=[]; if(req.account.completedTasks.includes(id))return res.status(409).json({success:false,error:'Task already claimed'}); req.account.completedTasks.push(id); req.account.coins=Number(req.account.coins||0)+Number(task.reward); saveUsers(); res.json({success:true,reward:task.reward,coins:req.account.coins,balance:req.account.coins}); });
-app.get('/api/community/status',(req,res)=>res.json({success:true,chatEnabled:communitySettings.enabled!==false,giftsEnabled:communitySettings.giftEnabled!==false}));
-app.post('/api/community/messages',requireUser,(req,res)=>{ if(communitySettings.enabled===false)return res.status(403).json({success:false,error:'Chat is disabled by admin'}); req.url='/api/community/message'; return app.handle(req,res); });
-app.get('/api/community/gifts',requireUser,(req,res)=>{ if(communitySettings.giftEnabled===false)return res.status(403).json({success:false,error:'Gifts are disabled by admin'}); res.json({success:true,gifts:[{id:'coin-gift',name:'Coin Gift',coins:1}]}); });
-app.post('/api/community/send-gift',requireUser,(req,res)=>{ if(communitySettings.giftEnabled===false)return res.status(403).json({success:false,error:'Gifts are disabled by admin'}); const target=users.find(u=>String(u.email||'').toLowerCase()===String(req.body.toEmail||'').toLowerCase()); if(!target)return res.status(404).json({success:false,error:'Recipient not found'}); const amount=1; target.coins=Number(target.coins||0)+amount; saveUsers(); res.json({success:true,message:'Gift sent'}); });
-app.post('/api/redeem',requireUser,(req,res)=>{ const code=String(req.body.code||'').trim().toUpperCase(); const entry=redeemCodes.find(x=>x.code===code&&!x.used); if(!entry)return res.status(400).json({success:false,error:'Invalid or already used code'}); entry.used=true; entry.usedBy=req.account.id; entry.usedAt=new Date().toISOString(); req.account.coins=Number(req.account.coins||0)+Number(entry.coins||0); if(entry.premium)req.account.isPremium=true; saveUsers(); res.json({success:true,message:'Code redeemed successfully',coins:req.account.coins,balance:req.account.coins}); });
-app.post('/api/admin/redeemcodes/create',requireUser,ownerOnly,(req,res)=>{ const code=String(req.body.code||crypto.randomBytes(5).toString('hex').toUpperCase()).trim().toUpperCase(); const coins=Number(req.body.coins||req.body.amount||0); if(redeemCodes.some(x=>x.code===code))return res.status(409).json({success:false,error:'Code already exists'}); if(!Number.isSafeInteger(coins)||coins<0)return res.status(400).json({success:false,error:'Invalid coin amount'}); redeemCodes.push({code,coins,premium:!!req.body.premium,used:false,createdAt:new Date().toISOString()}); res.json({success:true,code,coins}); });
-app.post('/api/admin/community/settings',requireUser,ownerOnly,(req,res)=>{ if(typeof req.body.chatEnabled==='boolean')communitySettings.enabled=req.body.chatEnabled; if(typeof req.body.giftsEnabled==='boolean')communitySettings.giftEnabled=req.body.giftsEnabled; saveCommunitySettings(); res.json({success:true,chatEnabled:communitySettings.enabled!==false,giftsEnabled:communitySettings.giftEnabled!==false}); });
 
 // ===== 404 FOR API =====
 app.use('/api', (req, res) => res.status(404).json({ success: false, error: 'API not found: ' + req.path }));
