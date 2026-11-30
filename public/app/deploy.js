@@ -66,7 +66,7 @@
   };
 
   EH.screen('deploy', { mount: function (scr) {
-    var f = EH.frame(scr, { bar: 'push', title: 'Deploy Bot', sub: 'Link your WhatsApp number', icon: 'rocket', ia: '#ff2e93', ib: '#7c2bff' }), body = f.body, alive = true, pairToken = null, cfSite = null, cfId = null, cfTok = null, cfWaiters = [], busy = false, watch = null;
+    var f = EH.frame(scr, { bar: 'push', title: 'Deploy Bot', sub: 'Link your WhatsApp number', icon: 'rocket', ia: '#ff2e93', ib: '#7c2bff' }), body = f.body, alive = true, pairToken = null, cfSite = null, cfId = null, cfTok = null, cfWaiters = [], busy = false, watch = null, qrExpireTimer = null;
     var audioCtx = null;
     function cue(kind) {
       try { var AC = window.AudioContext || window.webkitAudioContext; if (!AC) return; audioCtx = audioCtx || new AC();
@@ -168,16 +168,23 @@
       }, 5000);
     }
     function showQr(qrImage, phone) {
+      clearTimeout(qrExpireTimer); clearInterval(watch);
       var box = $('[data-result]', body); box.classList.remove('hide');
       box.innerHTML = '<div class="card dp-code" style="text-align:center"><small>SCAN WITH WHATSAPP</small><div style="background:#fff;border-radius:14px;padding:12px;display:inline-block;margin:12px auto"><img data-qr-image src="' + esc(qrImage) + '" alt="WhatsApp linking QR code" style="display:block;width:260px;max-width:100%;height:auto"></div><p class="note">Open WhatsApp → Linked devices → Link a device, then scan this QR code.</p><div class="dp-live" data-live><i class="live off"></i><span>Waiting for QR scan…</span></div><button class="btn sm alt tap" data-hide style="margin-top:12px">' + ic('x') + ' Close</button></div>';
-      $('[data-hide]', box).onclick = function () { box.classList.add('hide'); clearInterval(watch); };
+      $('[data-hide]', box).onclick = function () { box.classList.add('hide'); clearInterval(watch); clearTimeout(qrExpireTimer); };
       EH.reveal(box, 'center');
       var n = digits(phone), tries = 0; clearInterval(watch);
+      qrExpireTimer = setTimeout(function () {
+        clearInterval(watch);
+        var img = $('[data-qr-image]', box), live = $('[data-live]', box);
+        if (img) img.style.display = 'none';
+        if (live) live.innerHTML = '<i class="live off"></i><span class="err">This QR code expired after 30 seconds. Request a new QR code.</span>';
+      }, 30000);
       watch = setInterval(function () {
-        if (!alive || ++tries > 60) { clearInterval(watch); return; }
+        if (!alive || ++tries > 6) { clearInterval(watch); return; }
         pollStates().then(function () {
           var st = online[n], live = $('[data-live]', box); if (!live) return;
-          if (st === 'online') { live.innerHTML = '<i class="live"></i><span class="okc"><b>Linked!</b> Your bot is online. Send <b>.menu</b> in WhatsApp.</span>'; clearInterval(watch); EH.buzz(25); }
+          if (st === 'online') { live.innerHTML = '<i class="live"></i><span class="okc"><b>Linked!</b> Your bot is online. Send <b>.menu</b> in WhatsApp.</span>'; clearInterval(watch); clearTimeout(qrExpireTimer); EH.buzz(25); }
           paintBots();
         });
       }, 5000);
