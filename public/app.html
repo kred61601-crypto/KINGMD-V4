@@ -15,12 +15,11 @@
 <script>try{if(localStorage.getItem('eh_app_site')==='1'){location.replace('/app/s');}}catch(e){}</script>
 <script>try{var t=localStorage.getItem('eh_th')==='light'?'light':'dark',d=document.documentElement;d.setAttribute('data-theme',t);if(t==='light')d.style.background='#f2f3f8';if(/Android/i.test(navigator.userAgent))d.classList.add('droid')}catch(e){}</script>
 <link rel="manifest" href="/manifest.json">
-<link rel="icon" href="/assets/favicon.ico" sizes="any">
-<link rel="icon" type="image/png" sizes="48x48" href="/assets/favicon-48x48.png">
-<link rel="apple-touch-icon" sizes="180x180" href="/assets/apple-touch-icon.png">
-<link rel="stylesheet" href="/app/app.css?v=0.0.2-build2">
-<link rel="stylesheet" href="/app/home.css?v=0.0.2-build2">
-<link rel="stylesheet" href="/app/screens.css?v=0.0.2-build2">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+<link rel="stylesheet" href="/app/app.css?v=fa75e8f847">
+<link rel="stylesheet" href="/app/home.css?v=fa75e8f847">
+<link rel="stylesheet" href="/app/screens.css?v=fa75e8f847">
 </head>
 <body>
 
@@ -30,14 +29,13 @@
   <div class="sp-logo">
     <svg class="sp-ring" viewBox="0 0 100 100"><defs><linearGradient id="rg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3b82f6" stop-opacity="0"/><stop offset=".6" stop-color="#3b82f6"/><stop offset="1" stop-color="#ff2e93"/></linearGradient></defs><circle cx="50" cy="50" r="47" fill="none" stroke="url(#rg)" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="190 106"/></svg>
     <svg class="sp-ring b" viewBox="0 0 100 100"><circle cx="50" cy="50" r="47" fill="none" stroke="#6d8dff" stroke-width="1.2" stroke-linecap="round" stroke-dasharray="60 236"/></svg>
-    <img src="/assets/logo.png" alt="" width="112" height="112">
+    <img src="/logo.png" alt="" width="112" height="112">
   </div>
   <div class="sp-name">KING MD</div>
   <div class="sp-sub">V4</div>
   <div class="sp-dots"><i></i><i></i><i></i></div>
 </div>
 
-<noscript><div style="padding:24px;color:#fff;background:#030303">KING MD requires JavaScript to run. Please enable JavaScript and reload.</div></noscript>
 <div id="app">
   <div class="lead"></div>
   <div id="stack"></div>
@@ -54,27 +52,22 @@
 
   <div class="toast" id="toast"></div>
 </div>
-<div id="kingAppVersion" style="position:fixed;bottom:calc(env(safe-area-inset-bottom,0px) + 4px);right:8px;z-index:20;color:#8992a6;font-size:10px;opacity:.8">v…</div>
 
-<script src="/app/core.js?v=0.0.2-build2"></script>
-<script src="/app/season.js?v=0.0.2-build2"></script>
-<script src="/app/install.js?v=0.0.2-build2"></script>
-<script src="/app/home.js?v=0.0.2-build2"></script>
-<script src="/app/premium.js?v=0.0.2-build2"></script>
-<script src="/app/deploy.js?v=0.0.2-build2"></script>
-<script src="/app/profile.js?v=0.0.2-build2"></script>
-<script src="/app/settings.js?v=0.0.2-build2"></script>
-<script src="/app/services.js?v=0.0.2-build2"></script>
-<script src="/app/spin.js?v=0.0.2-build2"></script>
-<script src="/app/chat.js?v=0.0.2-build2"></script>
-<script src="/app/assistant.js?v=0.0.2-build2"></script>
-<script src="/app/content.js?v=0.0.2-build2"></script>
-<script src="/app/pages.js?v=0.0.2-build2"></script>
-<script src="/app/onboard.js?v=0.0.2-build2"></script>
+<script src="/app/core.js?v=fa75e8f847"></script>
+<script src="/app/season.js?v=fa75e8f847"></script>
+<script src="/app/install.js?v=fa75e8f847"></script>
+<script src="/app/home.js?v=fa75e8f847"></script>
+<script src="/app/premium.js?v=fa75e8f847"></script>
+<script src="/app/deploy.js?v=fa75e8f847"></script>
+<script src="/app/profile.js?v=fa75e8f847"></script>
+<script src="/app/settings.js?v=fa75e8f847"></script>
+<script src="/app/services.js?v=fa75e8f847"></script>
+<script src="/app/spin.js?v=fa75e8f847"></script>
+<script src="/app/chat.js?v=fa75e8f847"></script>
+<script src="/app/assistant.js?v=fa75e8f847"></script>
+<script src="/app/content.js?v=fa75e8f847"></script>
+<script src="/app/pages.js?v=fa75e8f847"></script>
+<script src="/app/onboard.js?v=fa75e8f847"></script>
 <script>EH.boot();</script>
-<script>
-(function(){var VK='king_app_version',BK='king_app_build',RK='king_version_reload';function paint(v){var e=document.getElementById('kingAppVersion');if(e)e.textContent='v'+(v||'unknown');}
-fetch('/api/version?_='+Date.now(),{cache:'no-store',headers:{'Accept':'application/json'}}).then(function(r){if(!r.ok)throw Error('version unavailable');return r.json();}).then(function(d){if(!d||!d.success)return;var b=Number(d.build||0),o=Number(localStorage.getItem(BK)||0);paint(d.version);localStorage.setItem(VK,String(d.version));if(b>o&&!sessionStorage.getItem(RK)){localStorage.setItem(BK,String(b));sessionStorage.setItem(RK,'1');if(window.caches)caches.keys().then(function(a){return Promise.all(a.map(function(k){return caches.delete(k);}));}).finally(function(){location.reload();});else location.reload();}else{localStorage.setItem(BK,String(Math.max(b,o)));sessionStorage.removeItem(RK);}}).catch(function(){paint(localStorage.getItem(VK)||'0.0.2');});})();
-</script>
 </body>
 </html>
