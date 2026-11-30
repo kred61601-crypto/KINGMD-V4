@@ -3407,7 +3407,7 @@ body[data-theme=light] .eh-track{background:#e6e8f2;border-color:#d4d6e5;box-sha
       </div>
     </div>
     <div class="sf-bottom">
-      <span>© 2024–2026 <strong>KING MD V4</strong> · Built by KING MD · All rights reserved</span>
+      <span>© 2024–2026 <strong>KING MD V4</strong> · Built by KING MD · <span id="kingAppVersion">v…</span> · All rights reserved</span>
     </div>
   </footer>
 
@@ -5951,7 +5951,7 @@ const A = {
       + '<scr' + `ipt>atOptions={'key':'${key}','format':'iframe','height':50,'width':320,'params':{}};</scr` + 'ipt>'
       + '<scr' + `ipt src="${this._AD_CODE.bannerSrc}${key}"></scr` + 'ipt>'
       + '<scr' + `ipt>(function(){var l=-1;function s(){var h=document.body.scrollHeight;if(h!==l){l=h;parent.postMessage({ehAd:${JSON.stringify(slotId)},h:h},'*');}}try{new ResizeObserver(s).observe(document.body)}catch(e){}setInterval(s,1500);s();})();</scr` + 'ipt>'
-      + '</body></html>';
++ '</body></html>';
     if (!this._adMsg) {
       this._adMsg = true;
       // the frame says when the banner is there; one that never filled stays hidden (no empty strip)
@@ -13928,6 +13928,18 @@ if(typeof A!=='undefined'){
  const oldBuy=A.openBuyCoins;A.openBuyCoins=function(){openKingCheckout()};
 }
 document.addEventListener('change',e=>{if(e.target&&e.target.id==='ppCountry'&&window.A){const c=opts.find(x=>x.id===e.target.value);const b=el('ppBtn');if(b)b.disabled=!c||!c.live;if(!c?.live&&el('ppMethods'))el('ppMethods').textContent=`Coming Soon - ${c.country} is still waiting. Card payment coming soon.`}});
+})();
+</script>
+<script>
+(function(){
+  var VERSION_KEY='king_app_version', BUILD_KEY='king_app_build', RELOAD_KEY='king_version_reload';
+  function paint(v){var el=document.getElementById('kingAppVersion');if(el)el.textContent='v'+(v||'unknown');}
+  fetch('/api/version?_='+Date.now(),{cache:'no-store',headers:{'Accept':'application/json'}})
+    .then(function(r){if(!r.ok)throw new Error('version unavailable');return r.json();})
+    .then(function(d){if(!d||!d.success)return;var build=Number(d.build||0),old=Number(localStorage.getItem(BUILD_KEY)||0);paint(d.version);localStorage.setItem(VERSION_KEY,String(d.version));
+      if(build>old&&!sessionStorage.getItem(RELOAD_KEY)){localStorage.setItem(BUILD_KEY,String(build));sessionStorage.setItem(RELOAD_KEY,'1');if(window.caches)caches.keys().then(function(keys){return Promise.all(keys.map(function(k){return caches.delete(k);}));}).finally(function(){location.reload();});else location.reload();}
+      else{localStorage.setItem(BUILD_KEY,String(Math.max(build,old)));sessionStorage.removeItem(RELOAD_KEY);}
+    }).catch(function(){paint(localStorage.getItem(VERSION_KEY)||'unknown');});
 })();
 </script>
 </body>
