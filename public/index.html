@@ -7991,15 +7991,18 @@ async _doPair() {
     try {
       const register = this.emailMode === 'register';
       const response = await fetch(register ? '/api/auth/register' : '/api/auth/login', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ name:document.getElementById('emailAccountName').value, email:document.getElementById('emailAccountEmail').value, password:document.getElementById('emailAccountPassword').value }) });
-      const data = await response.json();
-      if (!response.ok || !data.success || !data.token) { err.textContent = data.error || 'Could not sign in. Please try again.'; return; }
+      const raw = await response.text();
+      let data;
+      try { data = raw ? JSON.parse(raw) : {}; }
+      catch (_) { throw new Error('The server returned an invalid response (HTTP ' + response.status + '). Check the KING MD V4 deployment configuration.'); }
+      if (!response.ok || !data.success || !data.token) { err.textContent = data.error || ('Request failed (HTTP ' + response.status + '). Please try again.'); return; }
       this.token = data.token; localStorage.setItem('eh_tok', this.token); this.user = data.user || null;
       if (this.user) localStorage.setItem('eh_usr', JSON.stringify(this.user));
       localStorage.setItem('eh_last_provider','email');
       this.closeM('login'); await this._refreshUser(); this._rememberLogin(); this._updateMenu(); this._loadMyBotsCard();
       this.toast(register ? '🎉 Account created! Welcome to KING MD.' : 'Welcome back! 👑', 'ok');
       if (window._ehApp) this.appHome();
-    } catch (_) { err.textContent = 'Network error. Check your connection and try again.'; }
+    } catch (e) { err.textContent = e && e.message ? e.message : 'Could not reach the KING MD V4 server. Check the deployment and try again.'; }
     finally { btn.disabled = false; btn.innerHTML = this.emailMode === 'register' ? '<i class="fas fa-user-plus"></i> Create Account' : '<i class="fas fa-sign-in-alt"></i> Sign In'; }
   },
 
