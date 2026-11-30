@@ -1,18 +1,35 @@
 {
-  "version": 2,
-  "builds": [
-    {
-      "src": "server.js",
-      "use": "@vercel/node",
-      "config": {
-        "includeFiles": "public/**"
-      }
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "functions": {
+    "api/[...path].js": {
+      "includeFiles": "public/**/*",
+      "maxDuration": 60
+    },
+    "api/auth/register.js": {
+      "includeFiles": "public/**/*",
+      "maxDuration": 60
+    },
+    "api/auth/login.js": {
+      "includeFiles": "public/**/*",
+      "maxDuration": 60
+    },
+    "api/auth/forgot-password.js": {
+      "includeFiles": "public/**/*",
+      "maxDuration": 60
+    },
+    "api/auth/reset-password.js": {
+      "includeFiles": "public/**/*",
+      "maxDuration": 60
     }
-  ],
-  "routes": [
+  },
+  "rewrites": [
     {
-      "src": "/(.*)",
-      "dest": "/server.js"
+      "source": "/admin/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/admin",
+      "destination": "/index.html"
     }
   ]
 }
