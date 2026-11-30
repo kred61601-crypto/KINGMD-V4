@@ -46,7 +46,7 @@ function refreshServerUrls() {
     .map(x => String(x.url).replace(/\/+$/, ''));
 }
 refreshServerUrls();
-const ENGINE_URL = ENGINE_URLS[0] || '';
+const ENGINE_URL = ENGINE_URLS[0] || 'https://king-md-v4-a6ls.onrender.com';
 function engineConfigError() { return !ENGINE_URLS.length ? 'No WhatsApp engine is configured. Add its HTTPS URL to panel/config.js.' : (!PAIR_BRIDGE_KEY ? 'PAIR_BRIDGE_KEY is missing from panel/config.js.' : ''); }
 function saveServers() { saveJsonFile(SERVERS_FILE, SERVER_LIST); refreshServerUrls(); }
 function serverInfoForEngine(engineUrl) {
