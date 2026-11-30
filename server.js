@@ -9,6 +9,12 @@ const jwt = require('jsonwebtoken');
 const bcrypt = require('bcryptjs');
 const multer = require('multer');
 
+let deploymentConfig = {};
+try { deploymentConfig = require('./config'); } catch (_) {
+  // The bundled example config is the no-dashboard-setup testing configuration.
+  try { deploymentConfig = require('./config.example'); } catch (_) {}
+}
+
 const app = express();
 app.set('trust proxy', 1);
 app.use(cors());
@@ -151,6 +157,8 @@ function addUserNotification(user, type, title, body, meta) {
 
 // ===== ENGINE =====
 async function fetchFromEngine(base, route, options) {
+  if (!base || !/^https:\/\//i.test(String(base))) throw new Error('Invalid WhatsApp engine URL. Use the full HTTPS address.');
+  if (!PAIR_BRIDGE_KEY) throw new Error('PAIR_BRIDGE_KEY is missing on the website deployment.');
   const response = await fetch(base + route, {
     ...(options || {}),
     headers: {
@@ -158,7 +166,7 @@ async function fetchFromEngine(base, route, options) {
       'x-pair-bridge-key': PAIR_BRIDGE_KEY,
       ...((options || {}).headers || {})
     },
-    signal: AbortSignal.timeout(30000)
+    signal: (options || {}).signal || AbortSignal.timeout(30000)
   });
   const text = await response.text().catch(() => '');
   let data = {};
@@ -264,7 +272,8 @@ function loadUsers() {
   } catch (_) { return []; }
 }
 
-let users = loadUsers();
+let users = global.__KING_USERS || loadUsers();
+global.__KING_USERS = users;
 users.forEach(u => {
   if (isOwner(u.email, u.phone)) {
     u.isAdmin = true; u.isVerified = true; u.isPremium = true;
@@ -275,7 +284,7 @@ users.forEach(u => {
   if (!u.avatar && u.photo) u.avatar = u.photo;
   if (!u.cover) u.cover = '';
 });
-saveJsonFile(USERS_FILE, users);
+try { saveJsonFile(USERS_FILE, users); } catch (_) {}
 
 let messages = [{
   _id: 'welcome1', username: 'KING MD',
@@ -287,9 +296,8 @@ let typingUsers = new Map();
 let onlineUsers = new Map();
 
 function saveUsers() {
-  const tmp = USERS_FILE + '.tmp';
-  fs.writeFileSync(tmp, JSON.stringify(users, null, 2), { mode: 0o600 });
-  fs.renameSync(tmp, USERS_FILE);
+  global.__KING_USERS = users;
+  try { saveJsonFile(USERS_FILE, users); } catch (_) {}
 }
 
 function publicUser(u) {
@@ -317,7 +325,7 @@ function tokenFor(u) {
   const isAdmin = !!(u.isAdmin || isOwner(u.email, u.phone));
   const isPremium = isPremiumUser(u);
   return jwt.sign(
-    { id: u.id, username: u.username, isAdmin, isPremium, isVerified: isAdmin || isPremium },
+    { id: u.id, username: u.username, name: u.name || [u.firstName, u.lastName].filter(Boolean).join(' '), isAdmin, isPremium, isVerified: isAdmin || isPremium, user: publicUser(u) },
     SECRET, { expiresIn: '30d' }
   );
 }
@@ -331,6 +339,90 @@ function auth(req, res, next) {
   }
   next();
 }
+// ===== FILE-BASED PERSISTENCE =====
+// This supports local testing and short Vercel tests without an external database.
+let stateStoreWarningLogged = false;
+function mapToObject(value) { return Object.fromEntries(value instanceof Map ? value.entries() : []); }
+function replaceMap(target, value) {
+  target.clear();
+  if (value && typeof value === 'object') for (const [k, v] of Object.entries(value)) target.set(k, v);
+}
+function capturePersistentState() {
+  return {
+    users, botRecords, servers: SERVER_LIST, botSettings, botPasswords,
+    communitySettings, communityMessages, payments, channelReacts,
+    pending: mapToObject(pending), onboarding: mapToObject(onboarding),
+    resetTokens: mapToObject(resetTokens),
+    pendingQrLinks: mapToObject(pendingQrLinks), typingUsers: mapToObject(typingUsers),
+    onlineUsers: mapToObject(onlineUsers)
+  };
+}
+function applyPersistentState(data) {
+  if (!data || typeof data !== 'object') return;
+  if (Array.isArray(data.users)) { users = data.users; global.__KING_USERS = users; }
+  if (Array.isArray(data.botRecords)) botRecords = data.botRecords;
+  if (Array.isArray(data.servers)) { SERVER_LIST = data.servers; refreshServerUrls(); }
+  if (data.botSettings && typeof data.botSettings === 'object') botSettings = data.botSettings;
+  if (data.botPasswords && typeof data.botPasswords === 'object') botPasswords = data.botPasswords;
+  if (data.communitySettings && typeof data.communitySettings === 'object') communitySettings = data.communitySettings;
+  if (Array.isArray(data.communityMessages)) { communityMessages = data.communityMessages; messages = communityMessages; }
+  if (Array.isArray(data.payments)) payments = data.payments;
+  if (Array.isArray(data.channelReacts)) channelReacts = data.channelReacts;
+  replaceMap(pending, data.pending); replaceMap(onboarding, data.onboarding);
+  replaceMap(resetTokens, data.resetTokens);
+  replaceMap(pendingQrLinks, data.pendingQrLinks); replaceMap(typingUsers, data.typingUsers);
+  replaceMap(onlineUsers, data.onlineUsers);
+}
+async function loadPersistentState() {
+  const data = loadJsonFile(APP_STATE_FILE, null);
+  if (data && typeof data === 'object') {
+    applyPersistentState(data);
+    return;
+  }
+  const initial = {
+    users: [],
+    botRecords: [],
+    servers: DEFAULT_ENGINE_URLS.map((url, i) => ({
+      id: 'server-' + (i + 1),
+      name: 'KING MD Server ' + (i + 1),
+      url,
+      capacity: SLOTS_PER_SERVER,
+      enabled: true,
+      createdAt: new Date().toISOString()
+    })),
+    botSettings: { botCommands: true, channelLink: '', channelRequired: false, channelName: '', autoReact: true, welcome: true },
+    botPasswords: {},
+    communitySettings: {},
+    communityMessages: [{
+      _id: 'welcome1',
+      username: 'KING MD',
+      text: 'Welcome to KING MD V4 Community! 👑',
+      createdAt: new Date().toISOString(),
+      reactions: [],
+      pinned: true,
+      isAdmin: true,
+      isVerified: true
+    }],
+    payments: [],
+    channelReacts: [],
+    pending: {},
+    onboarding: {},
+    resetTokens: {},
+    pendingQrLinks: {},
+    typingUsers: {},
+    onlineUsers: {}
+  };
+  saveJsonFile(APP_STATE_FILE, initial);
+  applyPersistentState(initial);
+}
+let stateWriteQueue = Promise.resolve();
+function persistPersistentState() {
+  const payload = capturePersistentState();
+  stateWriteQueue = stateWriteQueue.catch(() => {}).then(() => saveJsonFile(APP_STATE_FILE, payload));
+  return stateWriteQueue;
+}
+app.use((req, res, next) => next());
+
 app.use(auth);
 
 function currentUser(req) {
@@ -350,8 +442,8 @@ function findUsername(s) { return users.find(u => u.username.toLowerCase() === S
 function oauth(provider) {
   const p = provider.toUpperCase();
   return {
-    id: process.env[p + '_CLIENT_ID'],
-    secret: process.env[p + '_CLIENT_SECRET'],
+    id: deploymentConfig[p + '_CLIENT_ID'],
+    secret: deploymentConfig[p + '_CLIENT_SECRET'],
     callback: APP_URL + '/api/auth/' + provider + '/callback'
   };
 }
@@ -359,7 +451,6 @@ function oauth(provider) {
 const pending = new Map();
 const onboarding = new Map();
 const resetTokens = new Map();
-const pairTokens = new Map();
 const pendingQrLinks = new Map();
 
 // ===== SETTINGS + BOT PASSWORD =====
@@ -430,22 +521,43 @@ function getOrCreateBotPassword(number, ownerUser) {
 }
 
 // ===== PAIRING =====
+// Stateless, HMAC-signed short-lived tokens work across Vercel serverless
+// instances. They do not depend on database state, filesystem state, or a process Map.
+// Account and bot persistence is handled by the file adapter above.
+function createPairToken() {
+  const payload = Buffer.from(JSON.stringify({
+    exp: Date.now() + 5 * 60 * 1000,
+    nonce: crypto.randomBytes(24).toString('base64url')
+  })).toString('base64url');
+  const signature = crypto.createHmac('sha256', PAIR_BRIDGE_KEY).update(payload).digest('base64url');
+  return payload + '.' + signature;
+}
+function validPairToken(token) {
+  if (!PAIR_BRIDGE_KEY || typeof token !== 'string') return false;
+  const parts = token.split('.');
+  if (parts.length !== 2 || !parts[0] || !parts[1]) return false;
+  const expected = crypto.createHmac('sha256', PAIR_BRIDGE_KEY).update(parts[0]).digest();
+  let supplied;
+  try { supplied = Buffer.from(parts[1], 'base64url'); } catch (_) { return false; }
+  if (supplied.length !== expected.length || !crypto.timingSafeEqual(supplied, expected)) return false;
+  try {
+    const payload = JSON.parse(Buffer.from(parts[0], 'base64url').toString('utf8'));
+    return Number.isFinite(payload.exp) && payload.exp > Date.now() && typeof payload.nonce === 'string';
+  } catch (_) { return false; }
+}
 app.get('/api/pair-token', (req, res) => {
-  const token = crypto.randomBytes(24).toString('hex');
-  pairTokens.set(token, Date.now() + 5 * 60 * 1000);
-  for (const [k, expiry] of pairTokens) if (expiry < Date.now()) pairTokens.delete(k);
-  res.json({ success: true, token });
+  if (!PAIR_BRIDGE_KEY) return res.status(503).json({ success: false, error: 'Pairing security is not configured.' });
+  res.json({ success: true, token: createPairToken(), expiresIn: 300 });
 });
 
 app.post('/request-qr', async (req, res) => {
+  const configError = engineConfigError();
+  if (configError) return res.status(503).json({ success: false, code: 'ENGINE_NOT_CONFIGURED', error: configError });
   const body = req.body || {};
   const token = String(body.pairToken || '');
-  const expiry = pairTokens.get(token);
-  if (!expiry || expiry < Date.now()) {
-    pairTokens.delete(token);
-    return res.status(403).json({ success: false, error: 'Pairing request expired. Refresh and try again.' });
+  if (!validPairToken(token)) {
+    return res.status(403).json({ success: false, error: 'Pairing request expired or invalid. Refresh and try again.' });
   }
-  pairTokens.delete(token);
   const deviceId = String(body.deviceId || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 100);
   if (deviceId.length < 8) return res.status(400).json({ success: false, error: 'Invalid device session. Refresh and try again.' });
   const account = currentUser(req);
@@ -460,7 +572,7 @@ app.post('/request-qr', async (req, res) => {
     let qrEngines = [...ENGINE_URLS];
     try {
       const counts = await Promise.all(ENGINE_URLS.map(async base => {
-        try { const d = await fetchFromEngine(base, '/api/count'); return { base, total: serverBotCount(d) }; }
+        try { const d = await fetchFromEngine(base, '/api/count'); return { base, total: Number(d.total || d.count || 0) }; }
         catch (_) { return { base, total: Number.MAX_SAFE_INTEGER }; }
       }));
       qrEngines = counts.sort((a, b) => a.total - b.total).map(x => x.base);
@@ -487,7 +599,7 @@ app.post('/request-qr', async (req, res) => {
 app.get('/request-qr-status', async (req, res) => {
   const deviceId = String(req.query.deviceId || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 100);
   const pendingLink = pendingQrLinks.get(deviceId);
-  if (!deviceId || !pendingLink || Date.now() - pendingLink.at > 30 * 60 * 1000) return res.status(404).json({ success: false, error: 'QR session expired.' });
+  if (!deviceId || !pendingLink || Date.now() - pendingLink.at > 30 * 1000) return res.status(404).json({ success: false, error: 'QR session expired.' });
   try {
     const upstream = await fetch(pendingLink.engine + '/api/qr-status?deviceId=' + encodeURIComponent(deviceId), {
       headers: { 'x-pair-bridge-key': PAIR_BRIDGE_KEY }, signal: AbortSignal.timeout(10000)
@@ -508,14 +620,13 @@ app.get('/request-qr-status', async (req, res) => {
 });
 
 app.post('/request-pairing', async (req, res) => {
+  const configError = engineConfigError();
+  if (configError) return res.status(503).json({ success: false, code: 'ENGINE_NOT_CONFIGURED', error: configError });
   const body = req.body || {};
   const token = String(body.pairToken || '');
-  const expiry = pairTokens.get(token);
-  if (!expiry || expiry < Date.now()) {
-    pairTokens.delete(token);
-    return res.status(403).json({ success: false, error: 'Pairing request expired. Refresh and try again.' });
+  if (!validPairToken(token)) {
+    return res.status(403).json({ success: false, error: 'Pairing request expired or invalid. Refresh and try again.' });
   }
-  pairTokens.delete(token);
   const phoneNumber = normalizePhone(body.phoneNumber || '');
   if (!/^\d{8,15}$/.test(phoneNumber)) {
     return res.status(400).json({ success: false, error: 'Enter a valid phone number with country code.' });
@@ -536,7 +647,7 @@ app.post('/request-pairing', async (req, res) => {
     let orderedEngines = [...ENGINE_URLS];
     try {
       const counts = await Promise.all(ENGINE_URLS.map(async (base) => {
-        try { const d = await fetchFromEngine(base, '/api/count'); return { base, total: Number(d.total || d.count || 0) }; }
+        try { const d = await fetchFromEngine(base, '/api/count', { signal: AbortSignal.timeout(7000) }); return { base, total: Number(d.total || d.count || 0) }; }
         catch (_) { return { base, total: 9999 }; }
       }));
       orderedEngines = counts.sort((a, b) => a.total - b.total).map(x => x.base);
@@ -553,7 +664,7 @@ app.post('/request-pairing', async (req, res) => {
           method: 'POST',
           headers: { 'content-type': 'application/json', 'x-pair-bridge-key': PAIR_BRIDGE_KEY },
           body: JSON.stringify({ phoneNumber }),
-          signal: AbortSignal.timeout(90000)
+          signal: AbortSignal.timeout(40000)
         });
         const j = await r.json().catch(() => ({}));
         if (r.status === 409 && j.code === 'ALREADY_CONNECTED') { upstream = r; data = j; usedEngine = base; break; }
@@ -616,27 +727,38 @@ app.post('/request-pairing', async (req, res) => {
       serverInfo: serverInfoForEngine(usedEngine)
     });
   } catch (error) {
-    res.status(502).json({ success: false, error: 'Pairing engine is offline.' });
+    console.error('[KING MD pairing] Engine request failed:', error && error.message || error);
+    res.status(error.status || 502).json({ success: false, code: error.code || 'ENGINE_REQUEST_FAILED', error: error.message || 'Pairing engine request failed.' });
   }
 });
 
 // ===== HEALTH =====
-app.get('/api/health', (req, res) => res.json({ status: 'ok', service: 'KING MD V4' }));
-app.get('/health', (req, res) => res.json({ status: 'ok', service: 'KING MD V4' }));
+app.get('/api/health', (req, res) => res.json({ status: 'ok', service: 'KING MD V4', deployment: process.env.VERCEL ? 'vercel' : 'node', engineConfigured: ENGINE_URLS.length > 0, bridgeKeyConfigured: Boolean(PAIR_BRIDGE_KEY), engineCount: ENGINE_URLS.length }));
+app.get('/health', (req, res) => res.json({ status: 'ok', service: 'KING MD V4', engineConfigured: ENGINE_URLS.length > 0, bridgeKeyConfigured: Boolean(PAIR_BRIDGE_KEY), engineCount: ENGINE_URLS.length }));
 
 // ===== AUTH =====
 app.post('/api/auth/register', async (req, res) => {
   try {
+    users = global.__KING_USERS || (global.__KING_USERS = users);
     const b = req.body || {};
     const email = String(b.email || '').trim().toLowerCase();
-    const password = String(b.password || '');
+    const password = String(b.password || '').trim();
     const name = String(b.name || '').trim();
     const phone = normalizePhone(b.phone || b.number || b.whatsapp || '');
     if (!/^\S+@\S+\.\S+$/.test(email)) return res.status(400).json({ success: false, error: 'Enter a valid email address.' });
-    if (password.length < 8) return res.status(400).json({ success: false, error: 'Password must be at least 8 characters.' });
-    if (name.length < 2 || name.length > 60) return res.status(400).json({ success: false, error: 'Enter your name (2–60 characters).' });
-    if (users.some(u => (u.email || '').toLowerCase() === email)) {
-      return res.status(409).json({ success: false, error: 'An account with this email already exists. Please sign in.' });
+    if (!password.length) return res.status(400).json({ success: false, error: 'Enter a password.' });
+    if (!name || name.length > 60) return res.status(400).json({ success: false, error: 'Enter your name.' });
+    const existing = users.find(u => (u.email || '').toLowerCase() === email);
+    if (existing) {
+      const passwordMatches = await bcrypt.compare(password, String(existing.password || ''));
+      if (!passwordMatches) {
+        return res.status(409).json({ success: false, error: 'An account with this email already exists. Please sign in.' });
+      }
+      return res.status(200).json({
+        success: true,
+        token: tokenFor(existing),
+        user: { ...publicUser(existing), name, email }
+      });
     }
     const parts = name.split(/\s+/);
     const firstName = parts.shift();
@@ -655,20 +777,21 @@ app.post('/api/auth/register', async (req, res) => {
       followers: [], following: [], likes: 0, coins: owner ? 9999 : 3,
       adminCoinGrantVersion: owner ? 1 : 0, bots: [],
       createdAt: new Date().toISOString(),
-      hideBalance: false, hideFollowers: false, hideFollowing: false, hideLikes: false, apiKeys: []
+      botSpaces: Number((global.__KING_ADMIN_PAGE_SETTINGS || {}).defaultBotSpaces || FREE_SLOTS), hideBalance: false, hideFollowers: false, hideFollowing: false, hideLikes: false, apiKeys: []
     };
     users.push(u);
     saveUsers();
-    res.status(201).json({ success: true, token: tokenFor(u), user: publicUser(u), signupBonusCoins: owner ? 9999 : 3 });
+    res.status(201).json({ success: true, token: tokenFor(u), user: { ...publicUser(u), name: u.name || [u.firstName, u.lastName].filter(Boolean).join(' '), email: u.email }, signupBonusCoins: owner ? 9999 : 3 });
   } catch (e) {
     res.status(500).json({ success: false, error: 'Could not create your account.' });
   }
 });
 
 app.post('/api/auth/login', async (req, res) => {
+  users = global.__KING_USERS || (global.__KING_USERS = users);
   const b = req.body || {};
   const email = String(b.email || '').trim().toLowerCase();
-  const password = String(b.password || '');
+  const password = String(b.password || '').trim();
   const phone = normalizePhone(b.phone || '');
   const u = users.find(x => (x.email || '').toLowerCase() === email);
   if (!u || !u.password || !(await bcrypt.compare(password, u.password))) {
@@ -679,7 +802,7 @@ app.post('/api/auth/login', async (req, res) => {
     if (phone && !u.phone) u.phone = phone;
     saveUsers();
   }
-  res.json({ success: true, token: tokenFor(u), user: publicUser(u) });
+  res.json({ success: true, token: tokenFor(u), user: { ...publicUser(u), name: u.name || [u.firstName, u.lastName].filter(Boolean).join(' '), email: u.email } });
 });
 
 app.post('/api/make-me-admin', requireUser, async (req, res) => {
@@ -742,10 +865,12 @@ app.get('/api/auth/:provider/start', (req, res) => {
 
 app.get('/api/auth/:provider/callback', async (req, res) => {
   const provider = String(req.params.provider || '').toLowerCase();
-  const fail = msg => res.redirect('/?authError=' + encodeURIComponent(msg));
+  let returnPath = '/';
+  const fail = msg => res.redirect(returnPath + '?authError=' + encodeURIComponent(msg));
   try {
     if (!['google', 'github'].includes(provider)) return res.status(404).send('Unsupported provider');
     const st = jwt.verify(String(req.query.state || ''), SECRET);
+    returnPath = st.returnTo === 'app' ? '/app.html' : '/';
     if (st.provider !== provider) return fail('Sign-in state mismatch.');
     if (req.query.error || !req.query.code) return fail('Sign-in was cancelled.');
     const cfg = oauth(provider);
@@ -814,7 +939,16 @@ app.post('/api/auth/exchange', (req, res) => {
 });
 
 app.post('/api/logout', (req, res) => res.json({ success: true }));
-app.get('/api/me', requireUser, (req, res) => res.json({ success: true, user: publicUser(req.account) }));
+app.get('/api/me', (req, res) => {
+  const claims = req.user;
+  if (!claims || !claims.id) return res.status(401).json({ success: false, error: 'Please sign in again.' });
+  users = global.__KING_USERS || (global.__KING_USERS = users);
+  const stored = users.find(u => u.id === claims.id);
+  const fromToken = claims.user && typeof claims.user === 'object' ? claims.user : null;
+  const user = stored ? publicUser(stored) : fromToken;
+  if (!user) return res.status(401).json({ success: false, error: 'Please sign in again.' });
+  return res.json({ success: true, user });
+});
 
 app.get('/api/onboarding/info', (req, res) => {
   const x = onboarding.get(String(req.query.token || ''));
@@ -976,16 +1110,18 @@ app.post('/api/users/:username/like', requireUser, (req, res) => {
 // ===== COMMUNITY =====
 const COMMUNITY_SETTINGS_FILE = path.join(DATA_DIR, 'community-settings.json');
 const DEFAULT_COMMUNITY_SETTINGS = { enabled: true, locked: false, lockedAdminOnly: false, giftEnabled: true, lockWithGift: false };
-let communitySettings = { ...DEFAULT_COMMUNITY_SETTINGS, ...(loadJsonFile(COMMUNITY_SETTINGS_FILE, {}) || {}) };
-function saveCommunitySettings() { saveJsonFile(COMMUNITY_SETTINGS_FILE, communitySettings); }
+let communitySettings = global.__KING_COMMUNITY_SETTINGS || { ...DEFAULT_COMMUNITY_SETTINGS, ...(loadJsonFile(COMMUNITY_SETTINGS_FILE, {}) || {}) };
+global.__KING_COMMUNITY_SETTINGS = communitySettings;
+function saveCommunitySettings() { global.__KING_COMMUNITY_SETTINGS = communitySettings; try { saveJsonFile(COMMUNITY_SETTINGS_FILE, communitySettings); } catch (_) {} }
 function isCommunityAdmin(account) { return !!(account && (account.isAdmin || isOwner(account.email, account.phone))); }
-app.get('/api/community/status', (req, res) => res.json({ success: true, ...communitySettings }));
+app.get('/api/community/status', (req, res) => { communitySettings = global.__KING_COMMUNITY_SETTINGS || communitySettings; res.set('Cache-Control', 'no-store'); res.json({ success: true, ...DEFAULT_COMMUNITY_SETTINGS, ...communitySettings }); });
 app.post('/api/admin/community/settings', requireUser, (req, res) => {
   if (!isCommunityAdmin(req.account)) return res.status(403).json({ success: false, error: 'Admin only' });
   const map = { communityEnabled: 'enabled', communityLocked: 'locked', lockedAdminOnly: 'lockedAdminOnly', giftEnabled: 'giftEnabled', lockWithGift: 'lockWithGift' };
   const body = req.body || {};
   const key = Object.keys(map).find(k => Object.prototype.hasOwnProperty.call(body, k));
   if (!key || typeof body[key] !== 'boolean') return res.status(400).json({ success: false, error: 'Invalid community setting' });
+  communitySettings = global.__KING_COMMUNITY_SETTINGS || communitySettings;
   communitySettings[map[key]] = body[key];
   saveCommunitySettings();
   res.json({ success: true, settings: {
@@ -1090,16 +1226,40 @@ app.delete('/api/community/message/:id', requireUser, (req, res) => {
 
 app.post('/api/community/read', (req, res) => res.json({ success: true }));
 
-app.get('/api/community/stickers', (req, res) => res.json({
-  success: true,
-  stickers: [
-    { id: 'thanks', name: 'Thank you', src: '/stickers/thanks.svg?v=1' },
-    { id: 'ok', name: 'Okay', src: '/stickers/ok.svg?v=1' },
-    { id: 'lol', name: 'LOL', src: '/stickers/lol.svg?v=1' },
-    { id: 'sorry', name: 'Sorry', src: '/stickers/sorry.svg?v=1' },
-    { id: 'congrats', name: 'Congrats', src: '/stickers/congrats.svg?v=1' }
-  ]
-}));
+const BUILTIN_STICKERS = [
+  { id: 'thanks', name: 'Thank you', src: '/stickers/thanks.svg?v=1', builtin: true },
+  { id: 'ok', name: 'Okay', src: '/stickers/ok.svg?v=1', builtin: true },
+  { id: 'lol', name: 'LOL', src: '/stickers/lol.svg?v=1', builtin: true },
+  { id: 'sorry', name: 'Sorry', src: '/stickers/sorry.svg?v=1', builtin: true },
+  { id: 'congrats', name: 'Congrats', src: '/stickers/congrats.svg?v=1', builtin: true }
+];
+const STICKERS_FILE = path.join(DATA_DIR, 'admin-stickers.json');
+let customStickers = global.__KING_ADMIN_STICKERS || loadJsonFile(STICKERS_FILE, []);
+if (!Array.isArray(customStickers)) customStickers = [];
+global.__KING_ADMIN_STICKERS = customStickers;
+function saveCustomStickers() { global.__KING_ADMIN_STICKERS = customStickers; try { saveJsonFile(STICKERS_FILE, customStickers); } catch (_) {} }
+function allStickers() { return [...BUILTIN_STICKERS, ...customStickers]; }
+app.get('/api/community/stickers', (req, res) => res.json({ success: true, stickers: allStickers().filter(x => !x.hidden) }));
+app.get('/api/admin/stickers', requireUser, adminOnly, (req, res) => res.json({ success: true, stickers: allStickers() }));
+app.post('/api/admin/stickers', requireUser, adminOnly, (req, res) => {
+  const body = req.body || {}, name = String(body.name || '').trim(), image = String(body.image || '');
+  if (!name || name.length > 50 || !/^data:image\/(png|jpe?g|webp|gif);base64,/i.test(image) || image.length > 2800000) return res.status(400).json({ success: false, error: 'Enter a sticker name and an image under 2 MB.' });
+  const sticker = { id: crypto.randomUUID(), name, src: image, premium: !!body.premium, builtin: false, hidden: false };
+  customStickers.push(sticker); saveCustomStickers(); res.status(201).json({ success: true, sticker });
+});
+app.patch('/api/admin/stickers/:id', requireUser, adminOnly, (req, res) => {
+  const sticker = customStickers.find(x => String(x.id) === String(req.params.id));
+  if (!sticker) return res.status(404).json({ success: false, error: 'Custom sticker not found.' });
+  const body = req.body || {};
+  if (typeof body.premium === 'boolean') sticker.premium = body.premium;
+  if (typeof body.hidden === 'boolean') sticker.hidden = body.hidden;
+  saveCustomStickers(); res.json({ success: true, sticker });
+});
+app.delete('/api/admin/stickers/:id', requireUser, adminOnly, (req, res) => {
+  const sticker = customStickers.find(x => String(x.id) === String(req.params.id));
+  if (!sticker) return res.status(404).json({ success: false, error: 'Custom sticker not found.' });
+  sticker.hidden = true; saveCustomStickers(); res.json({ success: true });
+});
 
 app.post('/api/admin/community/pin/:id', requireUser, (req, res) => {
   const isAdmin = !!(req.account.isAdmin || isOwner(req.account.email, req.account.phone));
@@ -1123,11 +1283,15 @@ app.get('/api/avatar/:user', (req, res) => {
 });
 
 app.post('/api/ai/chat', (req, res) => {
-  const q = String((req.body || {}).message || (req.body || {}).prompt || '').toLowerCase();
-  let reply = 'I am KING MD V4 AI. Ask me how to pair your bot, deploy it, or fix an error!';
-  if (q.includes('pair') || q.includes('link')) reply = 'To pair: Go to Deploy a Bot > Enter WhatsApp number > Get Pairing Code > WhatsApp > Linked Devices > Link with code.';
-  else if (q.includes('deploy')) reply = 'To deploy: Go to Deploy a Bot, choose plan, enter number, tap Deploy.';
-  else if (q.includes('hello') || q.includes('hi')) reply = 'Hello King! 👑 Welcome to KING MD V4. How can I help?';
+  const raw = String((req.body || {}).message || (req.body || {}).prompt || '').trim();
+  const q = raw.toLowerCase();
+  let reply = raw ? 'I received your message: “' + raw.slice(0, 240) + '”. I can help with KING MD V4 accounts, bot pairing, deployment, bot status and app settings. Tell me which part you want help with.' : 'Hi! I am KING MD V4 AI. What would you like help with?';
+  if (/\b(hi|hello|hey)\b/.test(q)) reply = 'Hello! 👑 Welcome to KING MD V4. What can I help you with?';
+  else if (q.includes('pair') || q.includes('link')) reply = 'To pair your bot: open Deploy Bots, enter your WhatsApp number with country code, request a pairing code, then open WhatsApp → Linked Devices → Link with phone number and enter the code.';
+  else if (q.includes('deploy')) reply = 'To deploy your bot, open Deploy Bots, choose Pair code, enter your WhatsApp number with country code, then request the code. Keep the app open while the engine responds.';
+  else if (q.includes('password') || q.includes('sign in') || q.includes('login') || q.includes('account')) reply = 'Create an account with your name, a valid email address and a password of at least 8 characters. To return later, use the same email and password on Sign In.';
+  else if (q.includes('offline') || q.includes('not working') || q.includes('down')) reply = 'Check that your phone has internet, open Bot Settings and check the bot connection. If it is still offline, request a fresh pairing code and reconnect WhatsApp.';
+  else if (q.includes('thank')) reply = 'You’re welcome! 👑 I’m here whenever you need help.';
   res.json({ success: true, reply, response: reply });
 });
 
@@ -1172,6 +1336,27 @@ app.get('/api/my-bots', requireUser, async (req, res) => {
   res.json({ success: true, bots, total: bots.length, count: bots.length });
 });
 
+// Lightweight status proxy for the Deploy Bot session cards.
+app.get('/api/status', async (req, res) => {
+  const nums = String(req.query.numbers || '').split(',').map(normalizePhone)
+    .filter(n => /^\d{8,15}$/.test(n)).slice(0, 30);
+  if (!nums.length) return res.json({ success: true, bots: {} });
+  try {
+    const all = await engineFetchAll('/api/status?numbers=' + encodeURIComponent(nums.join(',')));
+    const merged = {};
+    for (const d of all) Object.assign(merged, d.bots || {});
+    const bots = {};
+    for (const n of nums) {
+      const info = merged[n];
+      const state = normalizeBotState(info && typeof info === 'object' ? info.state : info, info);
+      bots[n] = { state, connected: state === 'online' };
+    }
+    return res.json({ success: true, bots });
+  } catch (_) {
+    return res.status(502).json({ success: false, error: 'Engine status unavailable', bots: {} });
+  }
+});
+
 app.post('/api/bots/status', async (req, res) => {
   const nums = Array.isArray(req.body && req.body.numbers)
     ? [...new Set(req.body.numbers.map(normalizePhone).filter(n => /^\d{8,15}$/.test(n)))].slice(0, 30)
@@ -1210,7 +1395,7 @@ app.post('/api/bots/status', async (req, res) => {
   }
 });
 
-app.delete('/session/:phone', requireUser, async (req, res) => {
+app.delete(['/session/:phone', '/api/session/:phone'], requireUser, async (req, res) => {
   const number = normalizePhone(req.params.phone);
   const record = botRecords.find(b => b.ownerId === req.account.id && normalizePhone(b.number) === number);
   if (!record) return res.status(404).json({ success: false, error: 'This bot is not linked to your account.' });
@@ -1444,33 +1629,23 @@ app.get('/sessions', async (req, res) => {
 });
 
 app.get('/api/admin/monitoring', requireUser, adminOnly, async (req, res) => {
-  try {
-    const fleet = await readFleetStatus();
-    const sessions = uniqueBots().map(b => ({
-      ...b, number: normalizePhone(b.number),
-      state: fleet.bots[normalizePhone(b.number)] ? fleet.bots[normalizePhone(b.number)].state : normalizeBotState(b.state)
-    }));
-    const alive = sessions.filter(b => b.state === 'online').length;
-    const dead = sessions.length - alive;
-    sessions.forEach(b => {
-      const rec = botRecords.find(x => normalizePhone(x.number) === b.number);
-      if (rec) rec.state = b.state;
-    });
-    saveJsonFile(BOTS_FILE, botRecords);
-    const perServer = await Promise.all(ENGINE_URLS.map(async (base, i) => {
-      try {
-        const d = await fetchFromEngine(base, '/api/count');
-        return { server: 'KING MD Engine ' + (i + 1), healthy: true, alive: Number(d.total || 0), dead: 0, ms: fleet.ms };
-      } catch (_) {
-        return { server: 'KING MD Engine ' + (i + 1), healthy: false, alive: 0, dead: 0, ms: 0 };
-      }
-    }));
-    res.json({ success: true, alive, dead, total: sessions.length, avgMs: fleet.ms, healthyServers: perServer.filter(x => x.healthy).length, totalServers: serverStatsConfig().totalServers, perServer });
-  } catch (e) {
-    res.status(502).json({ success: false, error: 'WhatsApp engine status unavailable: ' + e.message });
-  }
+  const localBots = uniqueBots().map(b => ({ ...b, number: normalizePhone(b.number), state: normalizeBotState(b.state) }));
+  const perServer = await Promise.all(SERVER_LIST.map(async (server, i) => {
+    const base = String(server && server.url || '').replace(/\/+$/, '');
+    if (!base || server.enabled === false || !/^https:\/\//i.test(base)) return { server: server.name || ('KING MD Engine ' + (i + 1)), healthy: false, alive: 0, dead: 0, ms: 0 };
+    const started = Date.now();
+    try {
+      const response = await fetch(base + '/api/count', { headers: { 'content-type': 'application/json', 'x-pair-bridge-key': PAIR_BRIDGE_KEY }, signal: AbortSignal.timeout(5000) });
+      const raw = await response.text(); let data = {};
+      try { data = raw ? JSON.parse(raw) : {}; } catch (_) { throw new Error('Engine returned non-JSON'); }
+      if (!response.ok || data.success === false) throw new Error(data.error || 'Engine unavailable');
+      return { server: server.name || ('KING MD Engine ' + (i + 1)), healthy: true, alive: Number(data.total || data.count || 0), dead: 0, ms: Date.now() - started };
+    } catch (_) { return { server: server.name || ('KING MD Engine ' + (i + 1)), healthy: false, alive: 0, dead: 0, ms: Date.now() - started }; }
+  }));
+  const alive = localBots.filter(b => b.state === 'online').length, dead = localBots.length - alive;
+  const healthyServers = perServer.filter(x => x.healthy).length;
+  res.json({ success: true, alive, dead, total: localBots.length, avgMs: perServer.length ? Math.round(perServer.reduce((n, x) => n + x.ms, 0) / perServer.length) : 0, healthyServers, totalServers: perServer.length, perServer, statusUnavailable: healthyServers === 0, source: 'saved-sessions-and-live-engine-health' });
 });
-
 app.post('/api/admin/monitoring/purge-dead', requireUser, adminOnly, async (req, res) => {
   try {
     const fleet = await readFleetStatus();
@@ -1643,7 +1818,68 @@ app.delete('/api/notifications/:id', requireUser, (req, res) => {
   res.json({ success: true });
 });
 
-app.get('/api/pages/status', (_req, res) => res.json({ success: true, pages: {}, turnstileSiteKey: null, maintenance: false }));
+const PAGE_TOGGLE_FILE = path.join(DATA_DIR, 'page-toggles.json');
+const DEFAULT_PAGE_TOGGLES = { channelReact: true, channelVote: true, manageBot: true, referEarn: true };
+let pageToggles = global.__KING_PAGE_TOGGLES || { ...DEFAULT_PAGE_TOGGLES, ...(loadJsonFile(PAGE_TOGGLE_FILE, {}) || {}) };
+global.__KING_PAGE_TOGGLES = pageToggles;
+function savePageToggles() { global.__KING_PAGE_TOGGLES = pageToggles; try { saveJsonFile(PAGE_TOGGLE_FILE, pageToggles); } catch (_) {} }
+const ADMIN_PAGE_SETTINGS_FILE = path.join(DATA_DIR, 'admin-page-settings.json');
+const DEFAULT_ADMIN_PAGE_SETTINGS = { maintenanceMode: false, paymentsOff: false, ads: { banner: false, popunder: false, socialbar: false, adcoin: false }, app: { disabled: false, useSite: false }, defaultBotSpaces: 3, freeLimits: { react: 10, vote: 5 } };
+let adminPageSettings = global.__KING_ADMIN_PAGE_SETTINGS || { ...DEFAULT_ADMIN_PAGE_SETTINGS, ...(loadJsonFile(ADMIN_PAGE_SETTINGS_FILE, {}) || {}) };
+adminPageSettings.ads = { ...DEFAULT_ADMIN_PAGE_SETTINGS.ads, ...(adminPageSettings.ads || {}) };
+adminPageSettings.app = { ...DEFAULT_ADMIN_PAGE_SETTINGS.app, ...(adminPageSettings.app || {}) };
+adminPageSettings.freeLimits = { ...DEFAULT_ADMIN_PAGE_SETTINGS.freeLimits, ...(adminPageSettings.freeLimits || {}) };
+global.__KING_ADMIN_PAGE_SETTINGS = adminPageSettings;
+function saveAdminPageSettings() { global.__KING_ADMIN_PAGE_SETTINGS = adminPageSettings; try { saveJsonFile(ADMIN_PAGE_SETTINGS_FILE, adminPageSettings); } catch (_) {} }
+app.get('/api/pages/status', (_req, res) => {
+  pageToggles = global.__KING_PAGE_TOGGLES || pageToggles;
+  adminPageSettings = global.__KING_ADMIN_PAGE_SETTINGS || adminPageSettings;
+  res.set('Cache-Control', 'no-store');
+  res.json({ success: true, pages: { ...DEFAULT_PAGE_TOGGLES, ...pageToggles }, maintenance: adminPageSettings.maintenanceMode, maintenanceMode: adminPageSettings.maintenanceMode, paymentsOff: adminPageSettings.paymentsOff, ads: { ...adminPageSettings.ads }, app: { ...adminPageSettings.app }, defaultBotSpaces: adminPageSettings.defaultBotSpaces, freeLimits: { ...adminPageSettings.freeLimits }, turnstileSiteKey: null });
+});
+app.post('/api/admin/maintenance/toggle', requireUser, adminOnly, (req, res) => {
+  adminPageSettings.maintenanceMode = !adminPageSettings.maintenanceMode; saveAdminPageSettings();
+  res.json({ success: true, maintenanceMode: adminPageSettings.maintenanceMode });
+});
+app.post('/api/admin/payments/toggle', requireUser, adminOnly, (req, res) => {
+  adminPageSettings.paymentsOff = !adminPageSettings.paymentsOff; saveAdminPageSettings();
+  res.json({ success: true, paymentsOff: adminPageSettings.paymentsOff });
+});
+app.post('/api/admin/ads/:kind/toggle', requireUser, adminOnly, (req, res) => {
+  const kind = String(req.params.kind || '');
+  if (!Object.prototype.hasOwnProperty.call(DEFAULT_ADMIN_PAGE_SETTINGS.ads, kind)) return res.status(400).json({ success: false, error: 'Unknown ad type.' });
+  adminPageSettings.ads[kind] = !adminPageSettings.ads[kind]; saveAdminPageSettings();
+  res.json({ success: true, ads: { ...adminPageSettings.ads } });
+});
+app.post('/api/admin/app-config', requireUser, adminOnly, (req, res) => {
+  const body = req.body || {}; let changed = false;
+  for (const key of ['disabled', 'useSite']) if (typeof body[key] === 'boolean') { adminPageSettings.app[key] = body[key]; changed = true; }
+  if (!changed) return res.status(400).json({ success: false, error: 'No valid app setting supplied.' });
+  saveAdminPageSettings(); res.json({ success: true, app: { ...adminPageSettings.app } });
+});
+app.post('/api/admin/settings/default-bot-spaces', requireUser, adminOnly, (req, res) => {
+  const value = Number((req.body || {}).value), applyToExisting = !!((req.body || {}).applyToExisting);
+  if (!Number.isInteger(value) || value < 1 || value > 50) return res.status(400).json({ success: false, error: 'Bot spaces must be a whole number from 1 to 50.' });
+  adminPageSettings.defaultBotSpaces = value; saveAdminPageSettings();
+  let appliedToExisting = 0;
+  if (applyToExisting) { users.forEach(u => { if (!isPremiumUser(u) && !isOwner(u.email, u.phone)) { u.botSpaces = value; appliedToExisting++; } }); saveUsers(); }
+  res.json({ success: true, value, appliedToExisting });
+});
+app.get('/api/admin/free-limits', requireUser, adminOnly, (_req, res) => res.json({ success: true, ...adminPageSettings.freeLimits, max: 50 }));
+app.post('/api/admin/free-limits', requireUser, adminOnly, (req, res) => {
+  const react = Number((req.body || {}).react), vote = Number((req.body || {}).vote);
+  if (!Number.isInteger(react) || !Number.isInteger(vote) || react < 0 || vote < 0 || react > 50 || vote > 50) return res.status(400).json({ success: false, error: 'Limits must be whole numbers from 0 to 50.' });
+  adminPageSettings.freeLimits = { react, vote }; saveAdminPageSettings(); res.json({ success: true, react, vote, max: 50 });
+});
+app.post('/api/admin/pages/toggle', requireUser, adminOnly, (req, res) => {
+  const key = String((req.body || {}).page || '');
+  if (!Object.prototype.hasOwnProperty.call(DEFAULT_PAGE_TOGGLES, key)) return res.status(400).json({ success: false, error: 'Unknown page.' });
+  pageToggles = global.__KING_PAGE_TOGGLES || pageToggles;
+  const requested = (req.body || {}).enabled;
+  pageToggles[key] = typeof requested === 'boolean' ? requested : !pageToggles[key];
+  savePageToggles();
+  res.json({ success: true, page: key, enabled: pageToggles[key], pages: { ...pageToggles } });
+});
 
 app.post('/api/channel-react/premium-link', requireUser, (req, res) => {
   const number = normalizePhone(req.body && req.body.number);
@@ -1724,13 +1960,14 @@ app.get('/api/premium/overview', requireUser, (req, res) => {
 });
 
 app.get('/api/premium/pay-info', requireUser, (req, res) => {
-  res.json({ success: true, number: req.account.phone || '', premiumUntil: req.account.premiumUntil || req.account.proPlanUntil || null, paymentsOff: false, maxMonths: 2, options: WORLD_COUNTRIES });
+  res.json({ success: true, number: req.account.phone || '', premiumUntil: req.account.premiumUntil || req.account.proPlanUntil || null, paymentsOff: !!((global.__KING_ADMIN_PAGE_SETTINGS || {}).paymentsOff), maxMonths: 2, options: WORLD_COUNTRIES });
 });
 
 app.get('/api/pay/countries', (req, res) => { res.json({ success: true, countries: WORLD_COUNTRIES }); });
 app.get('/api/pay/packs', (req, res) => { res.json({ success: true, packs: COIN_PACKS }); });
 
 app.post('/api/premium/pay/initiate', requireUser, (req, res) => {
+  if ((global.__KING_ADMIN_PAGE_SETTINGS || {}).paymentsOff) return res.status(403).json({ success: false, error: 'Payments are temporarily disabled.' });
   const { country, months, number } = req.body || {};
   if (country && country !== 'KE') return res.json({ success: false, error: 'Only Kenya M-Pesa is live. Others coming soon.', comingSoon: true });
   let clean = normalizePhone(number || req.account.phone || '');
@@ -1749,6 +1986,7 @@ app.post('/api/premium/pay/initiate', requireUser, (req, res) => {
 });
 
 app.post('/api/mpesa/stk', requireUser, (req, res) => {
+  if ((global.__KING_ADMIN_PAGE_SETTINGS || {}).paymentsOff) return res.status(403).json({ success: false, error: 'Payments are temporarily disabled.' });
   const { phone, amount, coins } = req.body || {};
   let clean = normalizePhone(phone || req.account.phone || '');
   if (!/^254\d{9}$/.test(clean)) return res.json({ success: false, error: 'Wrong number! Use 254726476468' });
@@ -1798,6 +2036,7 @@ app.get('/api/mpesa/status/:id', requireUser, (req, res) => {
 });
 
 app.post('/api/premium/refill/initiate', requireUser, (req, res) => {
+  if ((global.__KING_ADMIN_PAGE_SETTINGS || {}).paymentsOff) return res.status(403).json({ success: false, error: 'Payments are temporarily disabled.' });
   res.json({ success: false, error: 'Refill coming soon', comingSoon: true });
 });
 
@@ -1992,6 +2231,28 @@ app.post('/api/poll-vote/send', requireUser, async (req, res) => {
   }
 });
 
+app.get('/api/tasks', requireUser, (req, res) => {
+  const last = Number(req.account.lastDailySpinAt || 0);
+  const canSpin = !last || Date.now() >= last + 86400000;
+  const nextSpinAt = canSpin ? null : new Date(last + 86400000).toISOString();
+  const segments = [{ id: 'coin1', label: '1 Coin' }, { id: 'coin2', label: '2 Coins' }, { id: 'coin3', label: '3 Coins' }, { id: 'respin', label: 'Try again' }, { id: 'none', label: 'Nothing' }, { id: 'coin1', label: '1 Coin' }, { id: 'coin2', label: '2 Coins' }, { id: 'coin1', label: '1 Coin' }];
+  res.set('Cache-Control', 'no-store');
+  res.json({ success: true, oneTime: [], spin: { canSpin, respin: false, todayPrize: req.account.lastDailySpinPrize || null, nextSpinAt, adWait: 10, segments }, adcoin: { on: false, perCoin: 5, progress: 0, done: false, maxCoins: 0, coinsToday: 0, wait: 10 } });
+});
+app.post('/api/spin', requireUser, (req, res) => {
+  const now = Date.now(), last = Number(req.account.lastDailySpinAt || 0);
+  if (last && now < last + 86400000) return res.status(429).json({ success: false, error: 'Your daily spin has already been used.' });
+  const prizes = ['coin1', 'coin2', 'coin3', 'respin', 'none', 'coin1', 'coin2', 'coin1'];
+  const segment = Math.max(0, Math.min(prizes.length - 1, Number((req.body || {}).segment) || 0));
+  const prize = prizes[segment], earned = ({ coin1: 1, coin2: 2, coin3: 3 })[prize] || 0;
+  req.account.coins = Number(req.account.coins || 0) + earned;
+  req.account.lastDailySpinAt = prize === 'respin' ? 0 : now;
+  req.account.lastDailySpinPrize = prize;
+  saveUsers();
+  const labels = { coin1: '1 Coin', coin2: '2 Coins', coin3: '3 Coins', respin: 'Try again', none: 'Nothing' };
+  res.json({ success: true, prize, label: labels[prize], respin: prize === 'respin', coins: req.account.coins, earned, nextSpinAt: prize === 'respin' ? null : new Date(now + 86400000).toISOString() });
+});
+
 app.post('/api/tasks/claim', requireUser, (req, res) => {
   const t = String((req.body || {}).task || '');
   const rewards = { daily: 5, spin: 3, ads: 2 };
@@ -2051,6 +2312,8 @@ app.post('/api/v1/poll', async (req, res) => {
   res.json({ success: true, message: 'Queued' });
 });
 
+const revokedManageBotTokens = new Set();
+
 // ===== MANAGE BOT LOGIN - BOT PASSWORD IS THE LOGIN =====
 // NO requireUser here. Bot password alone is enough.
 // This works for ALL already-deployed bots.
@@ -2069,17 +2332,16 @@ async function kingBotLoginHandler(req, res) {
     // bot record). Check both: preferring only one stale copy caused valid
     // deployment passwords to be rejected after an update/reconnect.
     const passwordEntry = Object.keys(botPasswords || {}).find(k => normalizePhone(k) === number);
-    const savedMapPassword = cleanBotPassword(passwordEntry ? botPasswords[passwordEntry] : '');
-    const savedRecordPassword = cleanBotPassword(anyBot.botPassword || '');
-    const candidates = [...new Set([savedMapPassword, savedRecordPassword].filter(p => /^[A-HJKMNP-Z2-9]{8}$/.test(p)))];
-    if (!candidates.length) return res.json({ success: false, error: 'Your bot password is not ready yet. Wait for its deployment password, then try again.' });
-    if (!candidates.includes(password)) {
-      return res.json({ success: false, error: 'Wrong bot password. Enter the exact 8-character password shown when your bot was successfully deployed.' });
+    let currentPassword = cleanBotPassword(passwordEntry ? botPasswords[passwordEntry] : '');
+    if (!/^[A-HJKMNP-Z2-9]{8}$/.test(currentPassword)) currentPassword = cleanBotPassword(anyBot.botPassword || '');
+    if (!/^[A-HJKMNP-Z2-9]{8}$/.test(currentPassword)) return res.json({ success: false, error: 'Your bot password is not ready yet. Wait for the deployment password, then try again.' });
+    if (password !== currentPassword) {
+      return res.json({ success: false, error: 'Wrong bot password. Only the latest 8-character password sent by your bot is accepted.' });
     }
 
-    // Keep both persisted copies aligned with the password that actually matched.
-    botPasswords[number] = password;
-    anyBot.botPassword = password;
+    // Keep both persisted copies aligned with the one current password.
+    botPasswords[number] = currentPassword;
+    anyBot.botPassword = currentPassword;
     saveBotPass();
     saveJsonFile(BOTS_FILE, botRecords);
 
@@ -2093,7 +2355,7 @@ async function kingBotLoginHandler(req, res) {
     }
 
     const ownerId = anyBot.ownerId || (req.user ? req.user.id : 'bot-' + number);
-    const token = jwt.sign({ id: ownerId, botNumber: number, isBot: true }, SECRET, { expiresIn: '30d' });
+    const token = jwt.sign({ id: ownerId, botNumber: number, isBot: true, jti: crypto.randomUUID() }, SECRET, { expiresIn: '30m' });
     return res.json({
       success: true, token, botNumber: number, number,
       message: 'Welcome back!', bot: { number, state: anyBot.state || 'offline' }
@@ -2102,6 +2364,28 @@ async function kingBotLoginHandler(req, res) {
     return res.json({ success: false, error: 'Server error: ' + e.message });
   }
 }
+
+app.post('/api/managebot/logout', (req, res) => {
+  const token = String((req.body || {}).token || '');
+  if (token) {
+    revokedManageBotTokens.add(token);
+    // Keep the in-memory revocation list bounded.
+    if (revokedManageBotTokens.size > 5000) revokedManageBotTokens.clear();
+  }
+  return res.json({ success: true, message: 'Bot manager session ended.' });
+});
+
+app.post('/api/manage-login', (req, res) => {
+  const body = req.body || {};
+  const number = normalizePhone(body.number || '');
+  const password = cleanBotPassword(body.password || '');
+  const rec = botRecords.find(x => normalizePhone(x.number || x.phoneNumber || '') === number);
+  const saved = cleanBotPassword(botPasswords[number] || rec?.botPassword || '');
+  if (number && /^[A-HJKMNP-Z2-9]{8}$/.test(saved) && password === saved) {
+    return res.json({ success: true });
+  }
+  return res.status(401).json({ success: false, error: 'Wrong password' });
+});
 
 app.post('/api/bot/login', kingBotLoginHandler);
 app.post('/api/bot/signin', kingBotLoginHandler);
@@ -2119,11 +2403,14 @@ app.post('/api/bot/set-password-from-bot', async (req, res) => {
   const number = normalizePhone(b.number || b.botNumber || '');
   const candidate = cleanBotPassword(b.password || b.botPassword || '');
   if (!/^\d{8,15}$/.test(number) || !/^[A-HJKMNP-Z2-9]{8}$/.test(candidate)) return res.json({ success: false, error: 'Need number + valid 8-character password' });
-  // First write wins. Reconnects and retries can never rotate a bot's password.
+  // First write wins for ordinary reconnects. An authenticated engine reset explicitly rotates it.
   let saved = cleanBotPassword(botPasswords[number] || '');
   const rec = botRecords.find(x => normalizePhone(x.number) === number);
-  if (!/^[A-HJKMNP-Z2-9]{8}$/.test(saved) && rec && rec.botPassword) saved = cleanBotPassword(rec.botPassword);
-  if (!/^[A-HJKMNP-Z2-9]{8}$/.test(saved)) saved = candidate;
+  if (b.reset === true) saved = candidate;
+  else {
+    if (!/^[A-HJKMNP-Z2-9]{8}$/.test(saved) && rec && rec.botPassword) saved = cleanBotPassword(rec.botPassword);
+    if (!/^[A-HJKMNP-Z2-9]{8}$/.test(saved)) saved = candidate;
+  }
   botPasswords[number] = saved;
   saveBotPass();
   if (rec && rec.botPassword !== saved) { rec.botPassword = saved; rec.updatedAt = new Date().toISOString(); saveJsonFile(BOTS_FILE, botRecords); }
@@ -2142,6 +2429,19 @@ async function returnSavedBotPassword(req, res) {
   if (rec && rec.botPassword !== saved) { rec.botPassword = saved; saveJsonFile(BOTS_FILE, botRecords); }
   return res.json({ success: true, password: saved, newPassword: saved, message: 'Your original saved password.' });
 }
+// Request a fresh Manage Bot password. The engine rotates it and sends it to the bot's own WhatsApp chat.
+app.post('/api/managebot/forgot-password', async (req, res) => {
+  const number = normalizePhone((req.body || {}).number || (req.body || {}).phoneNumber || '');
+  if (!/^254\d{9}$/.test(number)) return res.status(400).json({ success: false, error: 'Enter your bot number starting with 254, without +.' });
+  const rec = botRecords.find(x => normalizePhone(x.number) === number);
+  if (!rec) return res.status(404).json({ success: false, error: 'No bot is registered with this number.' });
+  try {
+    const result = await engineFetch('/api/password-reset', { method: 'POST', body: JSON.stringify({ number }) });
+    return res.json(result);
+  } catch (error) {
+    return res.status(error.status || 502).json({ success: false, error: error.message || 'Could not reset the bot password.' });
+  }
+});
 app.post('/api/bot/forgot-password', returnSavedBotPassword);
 app.post('/api/bot/forgot', returnSavedBotPassword);
 
@@ -2178,20 +2478,29 @@ app.use('/api', (req, res) => res.status(404).json({ success: false, error: 'API
 // ===== FIX Cannot GET /settings / /sett =====
 // These are NOT real files, they are pages inside app.html
 app.get(['/sett', '/settings', '/setting', '/app', '/bot-panel', '/botpanel', '/manage-bot', '/managebot', '/deploy', '/premium', '/channel', '/services', '/profile', '/community'], (req, res) => {
-  res.sendFile(path.join(__dirname, 'app.html'));
+  res.sendFile(path.join(__dirname, 'public', 'app.html'));
 });
 
 app.get(['/', '/index', '/index.html'], (req, res) => {
-  res.sendFile(path.join(__dirname, 'index.html'));
+  res.sendFile(path.join(__dirname, 'public', 'index.html'));
 });
+
+app.use((err, req, res, next) => {
+  if (req.path && req.path.startsWith('/api')) return res.status(err.status || 400).json({ success: false, error: 'Invalid API request' });
+  return next(err);
+});
+app.use('/api', (req, res) => res.status(404).json({ success: false, error: 'API route not found' }));
 
 // SPA fallback - any other page that is NOT /api and NOT a file -> send app.html
 app.get('*', (req, res, next) => {
   if (req.path.startsWith('/api')) return next();
   if (req.path.includes('.')) return next();
-  res.sendFile(path.join(__dirname, 'app.html'));
+  res.sendFile(path.join(__dirname, 'public', 'app.html'));
 });
 
 // ===== START =====
-app.listen(PORT, () => console.log('KING MD V4 running on ' + PORT + ' - Engine: ' + ENGINE_URL));
+if (!process.env.VERCEL) {
+  app.listen(PORT, () => console.log('KING MD V4 listening on ' + PORT));
+}
+module.exports = app;
 // ===== KING MD V4 - FULL server.js - END =====
