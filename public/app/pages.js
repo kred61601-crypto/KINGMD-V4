@@ -90,22 +90,12 @@
   EH.screen('notifs', { mount: function (scr) {
     var f = EH.frame(scr, { bar: 'push', title: 'Notifications', icon: 'bell', ia: '#60a5fa', ib: '#2563eb', acts: '<button class="btn alt sm tap" data-all hidden>' + ic('check') + ' Mark read</button>' }), body = f.body, alive = true;
     if (!EH.token) { body.innerHTML = '<div class="empty" style="padding-top:60px"><div class="ei">' + ic('bell') + '</div><b>Sign in to see notifications</b><p>Receipts, gifts, rewards and news show up here.</p><button class="btn tap" data-login style="margin-top:14px">' + ic('user') + ' Sign in</button></div>'; return {}; }
-    body.innerHTML = '<div class="row" style="margin-bottom:12px"><div class="rt"><b>Account notifications</b><small>Turn notifications for this account on or off</small></div><label class="sw"><input type="checkbox" data-account-notifs checked><i></i></label></div><div data-push></div><div data-nlist>' + [1, 2, 3, 4].map(function () { return '<div class="skb" style="height:68px;margin-bottom:10px"></div>'; }).join('') + '</div>';
+    body.innerHTML = '<div data-push></div><div data-nlist>' + [1, 2, 3, 4].map(function () { return '<div class="skb" style="height:68px;margin-bottom:10px"></div>'; }).join('') + '</div>';
     var pc = $('[data-push]', body); pushCard(pc); var back = function () { if (!document.hidden) pushCard(pc); }; document.addEventListener('visibilitychange', back);
-    var accountToggle = $('[data-account-notifs]', body);
-    EH.api('/api/notifications/settings').then(function (r) { if (accountToggle && r.d && r.d.success) accountToggle.checked = r.d.enabled !== false; }).catch(function () {});
-    if (accountToggle) accountToggle.onchange = function () {
-      var enabled = accountToggle.checked;
-      EH.api('/api/notifications/settings', { method: 'POST', body: { enabled: enabled } }).then(function (r) {
-        if (!r.d || !r.d.success) { accountToggle.checked = !enabled; EH.toast((r.d && r.d.error) || 'Could not save setting', 'er'); return; }
-        EH.toast(enabled ? 'Notifications enabled' : 'Notifications disabled', 'ok'); load();
-      });
-    };
+    EH.api('/api/notifications/read', { method: 'POST', body: {} }).then(function () { if (EH.user) { EH.user.unreadNotifs = 0; EH.setUser(EH.user); } });
     function load() {
-      EH.api('/api/notifications').then(function (r) { var d = r.d; if (!alive) return; if (!d || !d.success) { $('[data-nlist]', body).innerHTML = '<div class="empty"><b>Failed to load</b></div>'; return; }
+      EH.api('/api/notifications').then(function (r) { var d = r.d; if (!alive) return; if (!d || !d.success) { body.innerHTML = '<div class="empty"><b>Failed to load</b></div>'; return; }
         var list = d.notifications || []; $('[data-all]', scr).hidden = true;
-        if (d.enabled === false) { $('[data-nlist]', body).innerHTML = '<div class="empty" style="padding-top:60px"><div class="ei">' + ic('bell') + '</div><b>Notifications are turned off</b><p>Turn them on above to receive account updates.</p></div>'; return; }
-        EH.api('/api/notifications/read', { method: 'POST', body: {} }).then(function () { if (EH.user) { EH.user.unreadNotifs = 0; EH.setUser(EH.user); } });
         $('[data-nlist]', body).innerHTML = list.length ? '<div class="grp">' + list.map(function (n) {
           var reward = n.type === 'reward', receipt = n.type === 'receipt' || n.type === 'credited', gift = /^gift_/.test(n.type) && n.meta && n.meta.giftId, click = reward || receipt || gift;
           return '<div class="row' + (click ? ' tap' : '') + (n.read ? '' : ' unr') + '" data-id="' + esc(n._id) + '"><div class="ri" style="font-size:21px;--a:#2a2a33;--b:#1b1b22">' + (ICONS[n.type] || '🔔') + '</div><div class="rt"><b>' + esc(n.title) + '</b><small style="color:var(--t1)">' + esc(n.body) + '</small><small>' + (reward ? '<b style="color:var(--wa)">Tap to claim</b>' : receipt ? EH.ago(n.createdAt) + ' · <b class="okc">View receipt</b>' : EH.ago(n.createdAt)) + (n.expiresAt ? ' · ' + delIn(n.expiresAt) : '') + '</small></div>' + (reward || receipt ? '' : '<button class="ibtn tap sm" data-del="' + esc(n._id) + '" aria-label="Delete">' + ic('x') + '</button>') + '</div>';
