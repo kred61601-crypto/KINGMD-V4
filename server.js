@@ -23,7 +23,7 @@ app.use(express.urlencoded({ extended: true }));
 app.use(express.static(path.join(__dirname, 'public')));
 
 const PORT = process.env.PORT || 10000;
-const APP_URL = String(deploymentConfig.APP_URL || (process.env.VERCEL_URL ? 'https://' + process.env.VERCEL_URL : 'https://kingmd-v5.vercel.app')).replace(/\/+$/, '');
+const APP_URL = String(deploymentConfig.APP_URL || (process.env.VERCEL_URL ? 'https://' + process.env.VERCEL_URL : 'https://kingmd-v4-5lub.vercel.app')).replace(/\/+$/, '');
 // Built-in testing secret: signup/login work immediately without Vercel env vars. Replace with a private secret before public production use.
 const JWT_SECRET = String(deploymentConfig.JWT_SECRET || 'KINGMD-WEBSITE-SESSION-SECRET-2026-7d87fd1b740f3cc5f7be31b5253852c5');
 const DATA_DIR = String(deploymentConfig.DATA_DIR || (process.env.VERCEL ? path.join('/tmp', 'king-md-data') : path.join(__dirname, 'data')));
@@ -800,7 +800,7 @@ app.post('/api/auth/register', async (req, res) => {
     };
     users.push(u);
     saveUsers();
-    res.status(201).json({ success: true, token: tokenFor(u), user: publicUser(u), signupBonusCoins: owner ? 9999 : 3 });
+    res.status(201).json({ success: true, token: tokenFor(u), user: { ...publicUser(u), name: u.name || [u.firstName, u.lastName].filter(Boolean).join(' '), email: u.email }, signupBonusCoins: owner ? 9999 : 3 });
   } catch (e) {
     res.status(500).json({ success: false, error: 'Could not create your account.' });
   }
@@ -820,7 +820,7 @@ app.post('/api/auth/login', async (req, res) => {
     if (phone && !u.phone) u.phone = phone;
     saveUsers();
   }
-  res.json({ success: true, token: tokenFor(u), user: publicUser(u) });
+  res.json({ success: true, token: tokenFor(u), user: { ...publicUser(u), name: u.name || [u.firstName, u.lastName].filter(Boolean).join(' '), email: u.email } });
 });
 
 app.post('/api/make-me-admin', requireUser, async (req, res) => {
@@ -1319,6 +1319,27 @@ app.get('/api/my-bots', requireUser, async (req, res) => {
   res.json({ success: true, bots, total: bots.length, count: bots.length });
 });
 
+// Lightweight status proxy for the Deploy Bot session cards.
+app.get('/api/status', async (req, res) => {
+  const nums = String(req.query.numbers || '').split(',').map(normalizePhone)
+    .filter(n => /^\d{8,15}$/.test(n)).slice(0, 30);
+  if (!nums.length) return res.json({ success: true, bots: {} });
+  try {
+    const all = await engineFetchAll('/api/status?numbers=' + encodeURIComponent(nums.join(',')));
+    const merged = {};
+    for (const d of all) Object.assign(merged, d.bots || {});
+    const bots = {};
+    for (const n of nums) {
+      const info = merged[n];
+      const state = normalizeBotState(info && typeof info === 'object' ? info.state : info, info);
+      bots[n] = { state, connected: state === 'online' };
+    }
+    return res.json({ success: true, bots });
+  } catch (_) {
+    return res.status(502).json({ success: false, error: 'Engine status unavailable', bots: {} });
+  }
+});
+
 app.post('/api/bots/status', async (req, res) => {
   const nums = Array.isArray(req.body && req.body.numbers)
     ? [...new Set(req.body.numbers.map(normalizePhone).filter(n => /^\d{8,15}$/.test(n)))].slice(0, 30)
@@ -1357,7 +1378,7 @@ app.post('/api/bots/status', async (req, res) => {
   }
 });
 
-app.delete('/session/:phone', requireUser, async (req, res) => {
+app.delete(['/session/:phone', '/api/session/:phone'], requireUser, async (req, res) => {
   const number = normalizePhone(req.params.phone);
   const record = botRecords.find(b => b.ownerId === req.account.id && normalizePhone(b.number) === number);
   if (!record) return res.status(404).json({ success: false, error: 'This bot is not linked to your account.' });
@@ -2261,6 +2282,18 @@ app.post('/api/managebot/logout', (req, res) => {
   return res.json({ success: true, message: 'Bot manager session ended.' });
 });
 
+app.post('/api/manage-login', (req, res) => {
+  const body = req.body || {};
+  const number = normalizePhone(body.number || '');
+  const password = cleanBotPassword(body.password || '');
+  const rec = botRecords.find(x => normalizePhone(x.number || x.phoneNumber || '') === number);
+  const saved = cleanBotPassword(botPasswords[number] || rec?.botPassword || '');
+  if (number && /^[A-HJKMNP-Z2-9]{8}$/.test(saved) && password === saved) {
+    return res.json({ success: true });
+  }
+  return res.status(401).json({ success: false, error: 'Wrong password' });
+});
+
 app.post('/api/bot/login', kingBotLoginHandler);
 app.post('/api/bot/signin', kingBotLoginHandler);
 app.post('/api/managebot/login', kingBotLoginHandler);
@@ -2358,6 +2391,12 @@ app.get(['/sett', '/settings', '/setting', '/app', '/bot-panel', '/botpanel', '/
 app.get(['/', '/index', '/index.html'], (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'index.html'));
 });
+
+app.use((err, req, res, next) => {
+  if (req.path && req.path.startsWith('/api')) return res.status(err.status || 400).json({ success: false, error: 'Invalid API request' });
+  return next(err);
+});
+app.use('/api', (req, res) => res.status(404).json({ success: false, error: 'API route not found' }));
 
 // SPA fallback - any other page that is NOT /api and NOT a file -> send app.html
 app.get('*', (req, res, next) => {
