@@ -117,8 +117,8 @@
   EH.emit = function (ev, a) { (subs[ev] || []).slice().forEach(function (f) { try { f(a); } catch (e) { console.error(e); } }); };
 
   /* ───── account ───── */
-  EH.token = EH.ls.get('eh_tok') || null;
-  EH.user = EH.token ? EH.ls.json('eh_usr', null) : null;
+  EH.token = EH.ls.get('king_token') || null;
+  EH.user = EH.token ? EH.ls.json('king_user', null) : null;
   var HEX = { pink: '#ff2e93', blue: '#3b82f6', green: '#10b981', red: '#ef4444', purple: '#a855f7', orange: '#f97316', gold: '#f0b429', aurora: '#db2777' };
   EH.ACCENTS = HEX;
   EH.accent = function () {
@@ -129,10 +129,10 @@
     return a;
   };
   EH.setUser = function (u) {
-    EH.user = u; if (u) EH.ls.set('eh_usr', JSON.stringify(u)); else EH.ls.del('eh_usr');
+    EH.user = u; if (u) EH.ls.set('king_user', JSON.stringify(u)); else EH.ls.del('king_user');
     EH.accent(); EH.emit('user', u);
   };
-  EH.setToken = function (t) { EH.token = t; if (t) EH.ls.set('eh_tok', t); else { EH.ls.del('eh_tok'); EH.ls.del('eh_usr'); EH.user = null; } };
+  EH.setToken = function (t) { EH.token = t; if (t) EH.ls.set('king_token', t); else { EH.ls.del('king_token'); EH.ls.del('king_user'); EH.user = null; } };
 
   EH.api = function (path, o) {
     o = o || {};
@@ -144,7 +144,7 @@
     return fetch(path, { method: o.method || (body !== undefined ? 'POST' : 'GET'), headers: headers, body: body, signal: ctl.signal }).then(function (r) {
       return r.json().catch(function () { return {}; }).then(function (d) {
         clearTimeout(t);
-        if (r.status === 401 && EH.token && o.auth !== false && !o.keepAuth) {
+        if (r.status === 401 && path === '/api/me' && EH.token && o.auth !== false && !o.keepAuth) {
           var kicked = d && d.code === 'new_device';
           EH.setToken(null); EH.setUser(null); EH.emit('logout', { kicked: kicked });
           if (kicked) EH.alert('You were signed out', 'Your account was signed in on another device, so this one was signed out. Sign in again to continue.');
@@ -162,8 +162,8 @@
   EH.meReady = function () { return mePromise || EH.refreshUser(); };
   /* back in the app (for example after signing in on the page that opened on top): pick up the saved sign-in */
   EH.resync = function () {
-    var t = EH.ls.get('eh_tok');
-    if (t && t !== EH.token) { EH.token = t; EH.user = EH.ls.json('eh_usr', null); EH.accent(); EH.emit('user', EH.user); EH.refreshUser(); }
+    var t = EH.ls.get('king_token');
+    if (t && t !== EH.token) { EH.token = t; EH.user = EH.ls.json('king_user', null); EH.accent(); EH.emit('user', EH.user); EH.refreshUser(); }
     else if (!t && EH.token) { EH.token = null; EH.user = null; EH.emit('user', null); EH.emit('logout', {}); }
   };
   EH.logout = function () {
