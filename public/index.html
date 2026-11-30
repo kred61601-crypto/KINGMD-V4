@@ -2254,7 +2254,7 @@ body[data-theme=light] .eh-track{background:#e6e8f2;border-color:#d4d6e5;box-sha
       <div id="qrResult" style="display:none;margin-top:.9rem;text-align:center">
         <div style="font-size:.78rem;color:var(--t2);margin-bottom:.65rem">SCAN THIS QR CODE WITH WHATSAPP</div>
         <img id="pairQRImage" alt="WhatsApp linking QR code" style="display:block;width:min(100%,280px);height:auto;margin:0 auto;padding:10px;background:#fff;border-radius:14px">
-        <p style="font-size:.76rem;color:var(--t2);margin:.7rem 0">WhatsApp → Linked Devices → Link a Device</p>
+        <p id="qrExpiryText" style="font-size:.78rem;color:var(--p);font-weight:700;margin:.5rem 0">Expires in 30s</p><p style="font-size:.76rem;color:var(--t2);margin:.7rem 0">WhatsApp → Linked Devices → Link a Device</p>
         <button type="button" class="btn bs bfw" onclick="document.getElementById('qrResult').style.display='none'"><i class="fas fa-times"></i> Close QR code</button>
       </div>
     </div>
@@ -6916,7 +6916,7 @@ const A = {
       if (id === 'community' || id === 'admin') document.getElementById('newsTicker')?.classList.remove('show');   // never on top of the chat / admin
     }
     window.scrollTo(0, 0);
-    if (id === 'home') { this._loadMyBotsCard(); this._pollBotStates(); this._initHomeWidgetsOnce(); }
+    if (id === 'home') { this._loadMyBotsCard(); this._startBotPoll(); this._initHomeWidgetsOnce(); }
     if (id === 'notifs') this.loadNotifs();
     if (id === 'premium') { this._renderPremiumBenefits(); this._pbPremState(); }
     if (id === 'tutorial') this._initTutorial(); else this._pauseTutorial();
@@ -7590,7 +7590,7 @@ async _doQR() {
     document.getElementById('pairFill').style.width = '0';
     if (!res.ok || !data.success || !data.qrImage) {
       if (data.code === 'NO_BOT_SPACE') this._showSpaceFull();
-      else this.toast(data.error || 'QR code generation failed', 'er');
+      else this.toast(/qr.*not ready|not ready.*qr/i.test(String(data.error || '')) ? 'QR is not ready yet, try again in a few seconds' : (data.error || 'QR code generation failed'), 'er');
       errorAudio.currentTime = 0; errorAudio.play().catch(() => {});
       return;
     }
@@ -7598,6 +7598,15 @@ async _doQR() {
     this.toast((data.serverInfo && data.serverInfo.message) || 'QR code generated', 'ok');
     this.toast((data.serverInfo && data.serverInfo.message) || 'QR code generated', 'ok');
     document.getElementById('qrResult').style.display = 'block';
+    clearInterval(this._qrExpiryTimer);
+    let qrSeconds = 30;
+    const qrExpiryText = document.getElementById('qrExpiryText');
+    if (qrExpiryText) qrExpiryText.textContent = 'Expires in 30s';
+    this._qrExpiryTimer = setInterval(() => {
+      qrSeconds = Math.max(0, qrSeconds - 1);
+      if (qrExpiryText) qrExpiryText.textContent = qrSeconds ? ('Expires in ' + qrSeconds + 's') : 'QR code expired — request a new one';
+      if (!qrSeconds) { clearInterval(this._qrExpiryTimer); this._qrExpiryTimer = null; }
+    }, 1000);
     const sess = { phoneNumber: 'qr-pending-' + deviceId, timestamp: Date.now(), status: 'pairing', deviceId, qrPending: true };
     const idx = this.localSess.findIndex(s => s.deviceId === deviceId);
     if (idx >= 0) this.localSess[idx] = sess; else this.localSess.push(sess);
@@ -7831,8 +7840,7 @@ async _doPair() {
   document.getElementById('spacesWrap').innerHTML = slots;
 
   const stOf = (n) => { const m = this._botOnline || {}; const k = String(n).replace(/\D/g, ''); const v = k in m ? m[k] : undefined; return v && typeof v === 'object' ? (v.connected === true ? 'online' : (v.state || 'offline')) : v; };
-  const chip = (st) => st === 'online' ? '<span class="bot-st on">Online</span>' : st === 'offline' ? '<span class="bot-st off">Offline</span>'
-    : st === 'pairing' ? '<span class="bot-st wait">Waiting for link</span>' : '<span class="bot-st wait">Checking</span>';
+  const chip = (st) => st === 'online' ? '<span class="bot-st on">ONLINE</span>' : '<span class="bot-st wait">CHECKING</span>';
   document.getElementById('myBotsList').innerHTML = this.localSess.length
     ? this.localSess.map(s => { const st = stOf(s.phoneNumber); return `<div class="bot-row">
         <div class="bot-dot ${st === 'online' ? 'on' : st === 'offline' ? 'off' : ''}"></div>
@@ -7848,22 +7856,38 @@ async _doPair() {
   // Online / Offline of the bots listed on this device. Works signed in or out; one small request, answered from memory.
   async _pollBotStates() {
     if (this._botPollBusy) return;
-    const nums = (this.localSess || []).filter(s => !s.qrPending && !String(s.phoneNumber || '').startsWith('qr-pending-')).map(s => String(s.phoneNumber).replace(/\D/g, '')).filter(n => /^\d{8,15}$/.test(n)).slice(0, 12);
+    const nums = (this.localSess || []).filter(s => !s.qrPending && !String(s.phoneNumber || '').startsWith('qr-pending-'))
+      .map(s => String(s.phoneNumber).replace(/\D/g, '')).filter(n => /^\d{8,15}$/.test(n)).slice(0, 30);
     if (!nums.length) return;
     this._botPollBusy = true;
     try {
-      const r = await fetch('/api/bots/status', { method: 'POST', headers: { 'Content-Type': 'application/json', ...(this.token ? { 'x-auth-token': this.token } : {}) }, body: JSON.stringify({ numbers: nums, deviceId: this._devId() }) });
+      const r = await fetch('/api/status?numbers=' + encodeURIComponent(nums.join(',')), {
+        headers: this.token ? { 'x-auth-token': this.token } : {}
+      });
       const d = await r.json();
       if (d && d.success) {
-        const next = { ...(this._botOnline || {}) }; for (const [n, st] of Object.entries(d.bots || {})) next[n] = st && typeof st === 'object' ? (st.connected === true ? 'online' : (st.state || 'offline')) : st;
-        if (JSON.stringify(next) !== JSON.stringify(this._botOnline || {})) { this._botOnline = next; this._loadMyBotsCard(); }
+        const next = { ...(this._botOnline || {}) };
+        for (const n of nums) {
+          const info = (d.bots || {})[n];
+          next[n] = info && typeof info === 'object' && (info.connected === true || info.state === 'online') ? 'online' : 'checking';
+        }
+        this._botOnline = next;
+        this._loadMyBotsCard();
+        if (nums.every(n => next[n] === 'online')) {
+          clearInterval(this._botPollTimer);
+          this._botPollTimer = null;
+        }
       }
-    } catch (_) {} finally { this._botPollBusy = false; }
+    } catch (_) {
+      // Keep CHECKING and retry on the next poll.
+    } finally { this._botPollBusy = false; }
   },
   _startBotPoll() {
     clearInterval(this._botPollTimer);
     this._pollBotStates();
-    this._botPollTimer = setInterval(() => { if (!document.hidden && (this.currentPage === 'home' || !this.currentPage)) this._pollBotStates(); }, 45000);
+    this._botPollTimer = setInterval(() => {
+      if (!document.hidden && (this.currentPage === 'home' || !this.currentPage)) this._pollBotStates();
+    }, 3000);
   },
 
   // Bot spaces are full: scroll down to the list of bots and say what to do there (delete one, or upgrade)
