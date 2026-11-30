@@ -8,7 +8,9 @@ const crypto = require('crypto');
 const jwt = require('jsonwebtoken');
 const bcrypt = require('bcryptjs');
 const multer = require('multer');
-const admin = require('firebase-admin');
+
+let deploymentConfig = {};
+try { deploymentConfig = require('./config'); } catch (_) {}
 
 const app = express();
 app.set('trust proxy', 1);
@@ -18,19 +20,20 @@ app.use(express.urlencoded({ extended: true }));
 app.use(express.static(path.join(__dirname, 'public')));
 
 const PORT = process.env.PORT || 10000;
-const APP_URL = (process.env.APP_URL || (process.env.VERCEL_URL ? 'https://' + process.env.VERCEL_URL : '')).replace(/\/+$/, '');
-const JWT_SECRET = process.env.JWT_SECRET || (process.env.VERCEL ? '' : 'local-development-only-change-this-secret');
-const DATA_DIR = process.env.DATA_DIR || (process.env.VERCEL ? path.join('/tmp', 'king-md-data') : path.join(__dirname, 'data'));
+const APP_URL = String(deploymentConfig.APP_URL || (process.env.VERCEL_URL ? 'https://' + process.env.VERCEL_URL : '')).replace(/\/+$/, '');
+const JWT_SECRET = String(deploymentConfig.JWT_SECRET || (process.env.VERCEL ? '' : 'local-development-only-change-this-secret'));
+const DATA_DIR = String(deploymentConfig.DATA_DIR || (process.env.VERCEL ? path.join('/tmp', 'king-md-data') : path.join(__dirname, 'data')));
 const USERS_FILE = path.join(DATA_DIR, 'users.json');
 const BOTS_FILE = path.join(DATA_DIR, 'bots.json');
-const PAIR_BRIDGE_KEY = process.env.PAIR_BRIDGE_KEY || (process.env.VERCEL ? '' : 'local-development-pair-bridge-key');
+const APP_STATE_FILE = path.join(DATA_DIR, 'app-state.json');
+const PAIR_BRIDGE_KEY = String(deploymentConfig.PAIR_BRIDGE_KEY || (process.env.VERCEL ? '' : 'local-development-pair-bridge-key'));
 fs.mkdirSync(DATA_DIR, { recursive: true });
 const SERVERS_FILE = path.join(DATA_DIR, 'servers.json');
-const DEFAULT_ENGINE_URLS = (process.env.SERVERS || process.env.ENGINE_URLS || process.env.ENGINE_URL || '')
+const DEFAULT_ENGINE_URLS = (deploymentConfig.SERVERS || deploymentConfig.ENGINE_URLS || deploymentConfig.ENGINE_URL || '')
   .split(',').map(s => s.trim().replace(/\/+$/, '')).filter(Boolean);
 let SERVER_LIST = loadJsonFile(SERVERS_FILE, null);
 if (!Array.isArray(SERVER_LIST) || !SERVER_LIST.length) {
-  SERVER_LIST = DEFAULT_ENGINE_URLS.map((url, i) => ({ id: 'server-' + (i + 1), name: 'KING MD Server ' + (i + 1), url, capacity: Number(process.env.SLOTS_PER_SERVER || 15), enabled: true, createdAt: new Date().toISOString() }));
+  SERVER_LIST = DEFAULT_ENGINE_URLS.map((url, i) => ({ id: 'server-' + (i + 1), name: 'KING MD Server ' + (i + 1), url, capacity: Number(deploymentConfig.SLOTS_PER_SERVER || 15), enabled: true, createdAt: new Date().toISOString() }));
   saveJsonFile(SERVERS_FILE, SERVER_LIST);
 }
 let ENGINE_URLS = [];
@@ -40,7 +43,7 @@ function refreshServerUrls() {
 }
 refreshServerUrls();
 const ENGINE_URL = ENGINE_URLS[0] || '';
-function engineConfigError() { return !ENGINE_URLS.length ? 'No WhatsApp engine is configured. Set ENGINE_URL or SERVERS to your engine HTTPS URL.' : (!PAIR_BRIDGE_KEY ? 'PAIR_BRIDGE_KEY is missing on the website deployment.' : ''); }
+function engineConfigError() { return !ENGINE_URLS.length ? 'No WhatsApp engine is configured. Add its HTTPS URL to panel/config.js.' : (!PAIR_BRIDGE_KEY ? 'PAIR_BRIDGE_KEY is missing from panel/config.js.' : ''); }
 function saveServers() { saveJsonFile(SERVERS_FILE, SERVER_LIST); refreshServerUrls(); }
 function serverInfoForEngine(engineUrl) {
   const usedUrl = String(engineUrl || '').replace(/\/+$/, '');
@@ -61,7 +64,7 @@ function serverStatsConfig() {
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 3 * 1024 * 1024 } });
 const SECRET = JWT_SECRET || crypto.randomBytes(48).toString('hex');
 
-const SLOTS_PER_SERVER = Number(process.env.SLOTS_PER_SERVER || 15);
+const SLOTS_PER_SERVER = Number(deploymentConfig.SLOTS_PER_SERVER || 15);
 
 const FREE_SLOTS = 3;
 const PREMIUM_SLOTS = 6;
@@ -159,7 +162,7 @@ async function fetchFromEngine(base, route, options) {
       'x-pair-bridge-key': PAIR_BRIDGE_KEY,
       ...((options || {}).headers || {})
     },
-    signal: AbortSignal.timeout(30000)
+    signal: (options || {}).signal || AbortSignal.timeout(30000)
   });
   const text = await response.text().catch(() => '');
   let data = {};
@@ -332,23 +335,9 @@ function auth(req, res, next) {
   }
   next();
 }
-// ===== FIRESTORE PERSISTENCE (Vercel-safe; no Neon / DATABASE_URL) =====
-// Each application collection is stored in its own Firestore document to
-// avoid Firestore's 1 MiB per-document limit for the entire application state.
-const FIREBASE_SERVICE_ACCOUNT = process.env.FIREBASE_SERVICE_ACCOUNT || '';
-let firestore = null;
-let stateStoreReady = Promise.resolve();
+// ===== FILE-BASED PERSISTENCE =====
+// This supports local testing and short Vercel tests without an external database.
 let stateStoreWarningLogged = false;
-if (FIREBASE_SERVICE_ACCOUNT) {
-  try {
-    const serviceAccount = JSON.parse(FIREBASE_SERVICE_ACCOUNT);
-    if (!admin.apps.length) admin.initializeApp({ credential: admin.credential.cert(serviceAccount) });
-    firestore = admin.firestore();
-    stateStoreReady = Promise.resolve();
-  } catch (error) {
-    stateStoreReady = Promise.reject(error);
-  }
-}
 function mapToObject(value) { return Object.fromEntries(value instanceof Map ? value.entries() : []); }
 function replaceMap(target, value) {
   target.clear();
@@ -380,42 +369,62 @@ function applyPersistentState(data) {
   replaceMap(pendingQrLinks, data.pendingQrLinks); replaceMap(typingUsers, data.typingUsers);
   replaceMap(onlineUsers, data.onlineUsers);
 }
-const STATE_DOCS = ['users','botRecords','servers','botSettings','botPasswords','communitySettings','communityMessages','payments','channelReacts','pending','onboarding','resetTokens','pendingQrLinks','typingUsers','onlineUsers'];
 async function loadPersistentState() {
-  if (!firestore) throw new Error('Firebase is not configured. Add FIREBASE_SERVICE_ACCOUNT from your Firebase service account JSON.');
-  await stateStoreReady;
-  const snap = await firestore.collection('kingmd_app_state').get();
-  const data = {};
-  snap.forEach(doc => { data[doc.id] = doc.get('value'); });
-  if (snap.empty) {
-    const initial = capturePersistentState();
-    await persistStateObject(initial);
-    applyPersistentState(initial);
-  } else applyPersistentState(data);
-}
-async function persistStateObject(state) {
-  const batch = firestore.batch();
-  for (const key of STATE_DOCS) batch.set(firestore.collection('kingmd_app_state').doc(key), { value: state[key] ?? null, updatedAt: admin.firestore.FieldValue.serverTimestamp() });
-  await batch.commit();
+  const data = loadJsonFile(APP_STATE_FILE, null);
+  if (data && typeof data === 'object') {
+    applyPersistentState(data);
+    return;
+  }
+  const initial = {
+    users: [],
+    botRecords: [],
+    servers: DEFAULT_ENGINE_URLS.map((url, i) => ({
+      id: 'server-' + (i + 1),
+      name: 'KING MD Server ' + (i + 1),
+      url,
+      capacity: SLOTS_PER_SERVER,
+      enabled: true,
+      createdAt: new Date().toISOString()
+    })),
+    botSettings: { botCommands: true, channelLink: '', channelRequired: false, channelName: '', autoReact: true, welcome: true },
+    botPasswords: {},
+    communitySettings: {},
+    communityMessages: [{
+      _id: 'welcome1',
+      username: 'KING MD',
+      text: 'Welcome to KING MD V4 Community! 👑',
+      createdAt: new Date().toISOString(),
+      reactions: [],
+      pinned: true,
+      isAdmin: true,
+      isVerified: true
+    }],
+    payments: [],
+    channelReacts: [],
+    pending: {},
+    onboarding: {},
+    resetTokens: {},
+    pendingQrLinks: {},
+    typingUsers: {},
+    onlineUsers: {}
+  };
+  saveJsonFile(APP_STATE_FILE, initial);
+  applyPersistentState(initial);
 }
 let stateWriteQueue = Promise.resolve();
 function persistPersistentState() {
-  if (!firestore) return Promise.reject(new Error('Firebase is not configured.'));
   const payload = capturePersistentState();
-  stateWriteQueue = stateWriteQueue.catch(() => {}).then(() => persistStateObject(payload));
+  stateWriteQueue = stateWriteQueue.catch(() => {}).then(() => saveJsonFile(APP_STATE_FILE, payload));
   return stateWriteQueue;
 }
 app.use(async (req, res, next) => {
   if (!process.env.VERCEL) return next();
-  if (!firestore) {
-    if (req.path === '/api/health' || req.path === '/health') return next();
-    return res.status(503).json({ success: false, error: 'Account storage is not configured. Add FIREBASE_SERVICE_ACCOUNT in your private deployment config and run the setup script.' });
-  }
-  if (!JWT_SECRET) return res.status(503).json({ success: false, error: 'JWT_SECRET is missing. Run the KING MD setup script.' });
+  if (!JWT_SECRET && (req.path === '/api/health' || req.path === '/health')) return next();
+  if (!JWT_SECRET) return res.status(503).json({ success: false, error: 'JWT_SECRET is missing from panel/config.js. Run the setup script.' });
   try { await loadPersistentState(); }
   catch (error) {
-    if (!stateStoreWarningLogged) { console.error('KING MD Firestore error:', error && error.message || error); stateStoreWarningLogged = true; }
-    return res.status(503).json({ success: false, error: 'KING MD account storage is unavailable. Check Firebase service-account configuration and Firestore setup.' });
+    if (!stateStoreWarningLogged) { console.error('KING MD file storage error:', error && error.code || 'file unavailable'); stateStoreWarningLogged = true; }
+    return res.status(503).json({ success: false, error: 'KING MD account storage is unavailable. Check the data folder permissions.' });
   }
   const originalEnd = res.end;
   let committed = false;
@@ -424,7 +433,17 @@ app.use(async (req, res, next) => {
     committed = true;
     persistPersistentState().then(
       () => originalEnd.apply(this, args),
-      error => { console.error('KING MD Firestore save failed:', error); originalEnd.apply(this, args); }
+      error => {
+        console.error('KING MD file save failed:', error && error.code || 'file unavailable');
+        if (!this.headersSent) {
+          this.statusCode = 503;
+          this.removeHeader('Content-Length');
+          this.removeHeader('ETag');
+          this.setHeader('Content-Type', 'application/json; charset=utf-8');
+          return originalEnd.call(this, JSON.stringify({ success: false, error: 'Could not save application data. Please try again.' }));
+        }
+        originalEnd.apply(this, args);
+      }
     );
     return this;
   };
@@ -450,8 +469,8 @@ function findUsername(s) { return users.find(u => u.username.toLowerCase() === S
 function oauth(provider) {
   const p = provider.toUpperCase();
   return {
-    id: process.env[p + '_CLIENT_ID'],
-    secret: process.env[p + '_CLIENT_SECRET'],
+    id: deploymentConfig[p + '_CLIENT_ID'],
+    secret: deploymentConfig[p + '_CLIENT_SECRET'],
     callback: APP_URL + '/api/auth/' + provider + '/callback'
   };
 }
@@ -531,7 +550,7 @@ function getOrCreateBotPassword(number, ownerUser) {
 // ===== PAIRING =====
 // Stateless, HMAC-signed short-lived tokens work across Vercel serverless
 // instances. They do not depend on database state, filesystem state, or a process Map.
-// Account and bot persistence is handled by the Firestore adapter above.
+// Account and bot persistence is handled by the file adapter above.
 function createPairToken() {
   const payload = Buffer.from(JSON.stringify({
     exp: Date.now() + 5 * 60 * 1000,
@@ -655,7 +674,7 @@ app.post('/request-pairing', async (req, res) => {
     let orderedEngines = [...ENGINE_URLS];
     try {
       const counts = await Promise.all(ENGINE_URLS.map(async (base) => {
-        try { const d = await fetchFromEngine(base, '/api/count'); return { base, total: Number(d.total || d.count || 0) }; }
+        try { const d = await fetchFromEngine(base, '/api/count', { signal: AbortSignal.timeout(7000) }); return { base, total: Number(d.total || d.count || 0) }; }
         catch (_) { return { base, total: 9999 }; }
       }));
       orderedEngines = counts.sort((a, b) => a.total - b.total).map(x => x.base);
@@ -672,7 +691,7 @@ app.post('/request-pairing', async (req, res) => {
           method: 'POST',
           headers: { 'content-type': 'application/json', 'x-pair-bridge-key': PAIR_BRIDGE_KEY },
           body: JSON.stringify({ phoneNumber }),
-          signal: AbortSignal.timeout(90000)
+          signal: AbortSignal.timeout(40000)
         });
         const j = await r.json().catch(() => ({}));
         if (r.status === 409 && j.code === 'ALREADY_CONNECTED') { upstream = r; data = j; usedEngine = base; break; }
