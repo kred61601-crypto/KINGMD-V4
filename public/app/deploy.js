@@ -21,7 +21,14 @@
   function pollStates() {
     var nums = sess().map(function (s) { return digits(s.phoneNumber); }).filter(Boolean).slice(0, 12); if (!nums.length) return Promise.resolve(false);
     return EH.api('/api/bots/status', { method: 'POST', body: { numbers: nums, deviceId: EH.devId() }, timeout: 12000 }).then(function (r) {
-      if (r.ok && r.d.success) { Object.keys(r.d.bots || {}).forEach(function (n) { online[n] = r.d.bots[n]; }); return true; } return false;
+      if (r.ok && r.d.success) {
+        Object.keys(r.d.bots || {}).forEach(function (n) {
+          var item = r.d.bots[n];
+          online[n] = item && typeof item === 'object' ? (item.state || (item.connected ? 'online' : 'offline')) : item;
+        });
+        return true;
+      }
+      return false;
     });
   }
   EH.botSpaces = function () { var u = EH.user, list = sess(); return { total: (u && u.botSpaces) || GUEST_SPACES, used: Math.max(list.length, (u && u.usedSpaces) || 0), list: list }; };
@@ -173,7 +180,7 @@
       box.innerHTML = '<div class="card dp-code" style="text-align:center"><small>SCAN WITH WHATSAPP</small><div style="background:#fff;border-radius:14px;padding:12px;display:inline-block;margin:12px auto"><img data-qr-image src="' + esc(qrImage) + '" alt="WhatsApp linking QR code" style="display:block;width:260px;max-width:100%;height:auto"></div><p class="note">Open WhatsApp → Linked devices → Link a device, then scan this QR code.</p><div class="dp-live" data-live><i class="live off"></i><span>Waiting for QR scan…</span></div><button class="btn sm alt tap" data-hide style="margin-top:12px">' + ic('x') + ' Close</button></div>';
       $('[data-hide]', box).onclick = function () { box.classList.add('hide'); clearInterval(watch); clearTimeout(qrExpireTimer); };
       EH.reveal(box, 'center');
-      var n = digits(phone), tries = 0; clearInterval(watch);
+      var n = digits(phone), tries = 0, deviceId = EH.devId(); clearInterval(watch);
       qrExpireTimer = setTimeout(function () {
         clearInterval(watch);
         var img = $('[data-qr-image]', box), live = $('[data-live]', box);
@@ -181,13 +188,25 @@
         if (live) live.innerHTML = '<i class="live off"></i><span class="err">This QR code expired after 30 seconds. Request a new QR code.</span>';
       }, 30000);
       watch = setInterval(function () {
-        if (!alive || ++tries > 6) { clearInterval(watch); return; }
-        pollStates().then(function () {
-          var st = online[n], live = $('[data-live]', box); if (!live) return;
-          if (st === 'online') { live.innerHTML = '<i class="live"></i><span class="okc"><b>Linked!</b> Your bot is online. Send <b>.menu</b> in WhatsApp.</span>'; clearInterval(watch); clearTimeout(qrExpireTimer); EH.buzz(25); }
-          paintBots();
+        if (!alive || ++tries > 12) { clearInterval(watch); return; }
+        EH.api('/request-qr-status?deviceId=' + encodeURIComponent(deviceId), { auth: false, timeout: 12000 }).then(function (r) {
+          var data = r.d || {}, live = $('[data-live]', box); if (!live) return;
+          if (r.ok && data.success && data.connected) {
+            var linkedNumber = digits(data.number || phone);
+            online[linkedNumber] = 'online';
+            var list = sess(), item = { phoneNumber: linkedNumber, timestamp: Date.now(), status: 'active', deviceId: deviceId };
+            var at = list.findIndex(function (x) { return digits(x.phoneNumber) === linkedNumber; });
+            if (at >= 0) list[at] = item; else list.push(item);
+            saveSess(list);
+            live.innerHTML = '<i class="live"></i><span class="okc"><b>Linked!</b> +' + esc(linkedNumber) + ' is now online. Send <b>.menu</b> in WhatsApp.</span>';
+            clearInterval(watch); clearTimeout(qrExpireTimer); EH.buzz(25); paintBots();
+            if (EH.user) EH.refreshUser().then(paintBots);
+          } else if (r.status === 404) {
+            clearInterval(watch);
+            if (live) live.innerHTML = '<i class="live off"></i><span class="err">This QR code expired. Request a new QR code.</span>';
+          }
         });
-      }, 5000);
+      }, 2500);
     }
     function pairQr(phone) {
       if (busy) return;

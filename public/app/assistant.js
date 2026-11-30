@@ -61,26 +61,14 @@
         });
       };
 
-      var tryChat = function (isRetry) {
-        return post('/api/support/chat', { sid: st.sid, message: text, name: (EH.user && EH.user.username) || '' }).then(function poll(j) {
-          st.sid = j.sid; if (!alive) return;
-          if (j.pending) {
-            if (Date.now() - t0 > 90000) throw new Error('The assistant is taking too long. Please try again.');
-            return new Promise(function (r) { setTimeout(r, 2000); }).then(function () { return post('/api/support/result', { sid: st.sid }); }).then(poll);
-          }
-          done(j.reply || j.message || 'I got your message.');
-          if (j.escalated) add('a', '✅ Denzel has been notified about this.', true);
+      var tryChat = function () {
+        return post('/api/ai/chat', { message: text, name: (EH.user && (EH.user.name || EH.user.username)) || '' }).then(function (j) {
+          if (!alive) return;
+          done(j.reply || j.response || 'I got your message.');
         });
       };
 
-      tryChat(false).catch(function (e) {
-        // FIX 1: Retry once - Render free sleeps and first request fails
-        if (!e.message || e.message.indexOf('taking too long') === -1) {
-          wait.textContent = 'Waking up server, retrying…';
-          return new Promise(function(r){ setTimeout(r, 3000); }).then(function(){ return tryChat(true); });
-        }
-        throw e;
-      }).catch(function (e) {
+      tryChat().catch(function (e) {
         // FIX 2: Offline fallback - never show "could not be reached" again
         var fb = localAnswer(text);
         if (fb) {
