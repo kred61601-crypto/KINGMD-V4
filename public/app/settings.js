@@ -7,8 +7,19 @@
   // ===== NO URL - SAME SERVER ✅ =====
   // App + Bot are on same main.js, so fetch('/api/...') auto uses your site.
   function botApi(path, body) {
-    return EH.api(path, { method: 'POST', auth: false, headers: { 'x-device': dev() }, body: body || {}, timeout: 20000 })
-      .then(function (r) { return { d: r.d || {}, status: r.status, net: r.net }; });
+    return fetch(path, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-device': dev() },
+      body: JSON.stringify(body || {})
+    }).then(function (r) {
+      return r.text().then(function (raw) {
+        var d;
+        try { d = JSON.parse(raw || '{}'); }
+        catch (_) { d = { success: false, error: 'The server returned an invalid response. Please try again.' }; }
+        if (!r.ok && d && !d.error) d.error = 'Sign in failed (HTTP ' + r.status + ').';
+        return { d: d || {}, status: r.status };
+      });
+    });
   }
 
   var dev = function () { var d = EH.ls.get('eh_mbdev'); if (!d) { d = 'd' + Array.prototype.map.call(crypto.getRandomValues(new Uint8Array(12)), function (b) { return ('0' + b.toString(16)).slice(-2); }).join(''); EH.ls.set('eh_mbdev', d); } return d; };
@@ -26,39 +37,28 @@
     }).catch(function () { return EH.api('/api/managebot/update', { method: 'POST', auth: false, body: { server: mb.server, token: mb.token, feature: feature, value: value, phoneNumber: mb.number } }); });
   }
   var help = function () {
-    var s = EH.sheet({ title: 'Get a new bot password', html:
-      '<div class="sub" style="margin-bottom:12px">Enter the bot number. A fresh password will be sent to that bot’s own WhatsApp chat. Your old password will stop working.</div>' +
-      '<label class="fld"><span>Bot number (Kenya)</span><div class="inwrap"><span class="pre">' + ic('phone') + '</span><input class="inp" data-reset-number type="tel" inputmode="numeric" placeholder="254726476468" maxlength="12"></div></label>' +
-      '<div class="note" data-reset-msg style="margin:8px 0 12px">Use 254 followed by the 9-digit number, without + or a leading 0.</div>' +
-      '<button class="btn block tap" data-reset>' + ic('key') + ' Send new password to WhatsApp</button>' +
-      '<button class="btn alt block tap" style="margin-top:8px" data-close>Cancel</button>' });
-    $('[data-close]', s.el).onclick = s.close;
-    $('[data-reset]', s.el).onclick = function () {
-      var number = String($('[data-reset-number]', s.el).value || '').replace(/\D/g, '');
-      var msg = $('[data-reset-msg]', s.el), btn = $('[data-reset]', s.el);
-      if (!/^254\d{9}$/.test(number)) { msg.textContent = 'Enter a valid number starting with 254, without +.'; msg.className = 'note err'; return; }
-      btn.disabled = true; btn.classList.add('busy'); msg.textContent = 'Requesting a new password…';
-      EH.api('/api/managebot/forgot-password', { method: 'POST', auth: false, body: { number: number }, timeout: 25000 }).then(function (r) {
-        btn.disabled = false; btn.classList.remove('busy');
-        if (r.ok && r.d && r.d.success) { msg.textContent = 'A new password has been sent to your bot on WhatsApp. Your previous password is no longer valid.'; msg.className = 'note okc'; }
-        else { msg.textContent = (r.d && r.d.error) || 'Could not reset the password. Make sure the bot is online.'; msg.className = 'note err'; }
-      });
-    };
+    var s = EH.sheet({ title: 'Forgot your bot password?', html: '<div class="sub" style="margin-bottom:14px">You don\'t need to report this — your bot can send it to you directly.</div><div class="card"><div class="sub" style="font-size:13px;margin-bottom:10px">On WhatsApp, open a chat with <b style="color:var(--tx)">your own number</b> (or any chat your bot can see) and send:</div><div class="btns"><div class="inp" style="display:flex;align-items:center;color:var(--p);font-weight:800;font-family:ui-monospace,monospace">.password</div><button class="btn alt sm tap" data-cp style="flex:none;height:56px">' + ic('copy') + '</button></div><div class="note">Your bot will DM you the password with a one-tap copy button, plus a link to the Manage Bot panel.</div></div><button class="btn block tap" style="margin-top:14px" data-ok>Got it</button>' });
+    $('[data-cp]', s.el).onclick = function () { EH.copy('.password', 'Copied'); }; $('[data-ok]', s.el).onclick = s.close;
   };
 
   EH.screen('settings', { tab: true, mount: function (scr) {
     var f = EH.frame(scr, { bar: 'title', title: 'Bot Settings', sub: 'Control your bot', tab: true }), body = f.body, lockT, alive = true;
-    saveSaved([]); // Never keep a bot password on this device.
     function loginView() {
+      var list = saved();
       body.innerHTML =
-        '<div class="bl-top rise"><div class="bl-logo"><img src="/assets/logo.png" alt=""></div><div><h2>Log in to your bot</h2><p>Use the number and exact 8-character password sent by your bot.</p></div></div>' +
-        '<form class="card rise" data-form style="--i:1" autocomplete="off"><label class="fld"><span>Bot number</span><div class="inwrap"><span class="pre">' + ic('phone') + '</span><input class="inp" data-num type="tel" inputmode="numeric" placeholder="254726476468" maxlength="12"></div></label><div class="note" style="margin:-6px 2px 12px">Start with 254. Do not type + or a leading 0.</div>' +
+        '<div class="bl-top rise"><div class="bl-logo"><img src="/assets/logo.png" alt=""></div><div><h2>Log in to your bot</h2><p>Enter your bot number and password.</p></div></div>' +
+        (list.length ? '<div class="grp rise" data-saved style="margin-bottom:14px">' + list.map(function (b) { return '<div class="row tap" data-q="' + esc(b.number) + '"><div class="ri" style="--a:#34d399;--b:#059669">' + ic('robot') + '</div><div class="rt"><b>+' + esc(b.number) + '</b><small>Tap to log in · last login ' + new Date(b.lastLogin).toLocaleDateString() + '</small></div><button class="ibtn tap" data-rm="' + esc(b.number) + '" aria-label="Remove" style="color:#f87171">' + ic('trash') + '</button></div>'; }).join('') + '</div>' : '') +
+        '<form class="card rise" data-form style="--i:1" autocomplete="off"><label class="fld"><span>Bot number</span><div class="inwrap"><span class="pre">' + ic('phone') + '</span><input class="inp" data-num type="tel" inputmode="numeric" placeholder="e.g. 254726476468"></div></label>' +
         '<label class="fld"><span>Password</span><div class="inwrap"><span class="pre">' + ic('key') + '</span><input class="inp" data-pw type="text" placeholder="8 characters" maxlength="32" style="letter-spacing:2px" autocapitalize="none" autocomplete="off"></div></label>' +
         '<div class="card" data-att hidden style="border-color:rgba(239,68,68,.45);background:rgba(239,68,68,.08);margin-bottom:14px;font-size:13.5px;line-height:1.5"></div>' +
         '<button class="btn block tap" type="submit" data-signin>' + ic('lock') + ' Log in</button>' +
         '<div style="text-align:center;margin-top:14px"><a data-forgot style="color:var(--p);font-weight:700;font-size:14px">' + ic('key') + ' Forgot your bot password?</a></div></form>' + EH.adCard();
       $('[data-forgot]', body).onclick = help;
-      $('[data-form]', body).onsubmit = function (e) { e.preventDefault(); login($('[data-num]', body).value.replace(/\D/g, ''), $('[data-pw]', body).value.trim().toUpperCase()); };
+      var pwInput = $('[data-pw]', body);
+      if (pwInput) pwInput.addEventListener('input', function () { pwInput.value = pwInput.value.replace(/\s/g, '').toUpperCase(); });
+      $('[data-form]', body).onsubmit = function (e) { e.preventDefault(); login($('[data-num]', body).value.replace(/\D/g, ''), $('[data-pw]', body).value.replace(/\s/g, '').toUpperCase()); };
+      $$('[data-q]', body).forEach(function (r) { r.onclick = function (e) { if (e.target.closest('[data-rm]')) return; var b = saved().filter(function (x) { return x.number === r.dataset.q; })[0]; if (b) login(b.number, b.password); }; });
+      $$('[data-rm]', body).forEach(function (b) { b.onclick = function (e) { e.stopPropagation(); EH.confirm({ title: 'Remove +' + b.dataset.rm + '?', text: 'It is only removed from this list on this phone.', ok: 'Remove', danger: true }).then(function (y) { if (y) { saveSaved(saved().filter(function (x) { return x.number !== b.dataset.rm; })); loginView(); } }); }; });
       showAtt(false); EH.mountAds(scr);
       api('/api/managebot/attempts').then(function (r) { var d = r.d; if (d && d.success) { setAtt(d.lockedUntil ? { left: 0, until: d.lockedUntil } : (d.attemptsLeft < d.max ? { left: d.attemptsLeft } : null)); showAtt(false); } }).catch(function(){});
     }
@@ -73,29 +73,33 @@
       if (a.left != null && a.left < 5) { box.hidden = false; box.innerHTML = (wrong ? '<b class="err">Wrong password.</b><br>' : '') + 'You have <b>' + a.left + '</b> ' + (a.left === 1 ? 'attempt' : 'attempts') + ' left.' + (wrong ? ' Go to your bot on WhatsApp and type <b>.password</b> to get your password.' : ''); }
       else { box.hidden = true; box.innerHTML = ''; }
     }
-    // ===== LOGIN - ACCEPTS BOT PASSWORD ✅ - NO URL =====
+    // ===== MANAGE BOT LOGIN: use the real server endpoint only =====
     function login(number, pass) {
       if ((att().until || 0) > Date.now()) { showAtt(); return; }
       number = String(number || '').replace(/\D/g, '');
       pass = String(pass || '').replace(/\s/g, '').toUpperCase();
-      if (!/^254\d{9}$/.test(number)) return EH.toast('Enter your bot number starting with 254, without +.', 'er');
-      if (!/^[A-HJKMNP-Z2-9]{8}$/.test(pass)) return EH.toast('Enter the exact 8-character password sent by your bot.', 'er');
-      var btn = $('[data-signin]', body); if (btn) btn.classList.add('busy'); EH.toast('Signing in…');
+      if (!number || !pass) return EH.toast('Enter both number and password', 'er');
+      var btn = $('[data-signin]', body); if (btn) { btn.classList.add('busy'); btn.disabled = true; }
+      EH.toast('Signing in…');
       botApi('/api/managebot/login', { phoneNumber: number, password: pass }).then(function (r) {
         var d = r.d || {};
-        if (d.success) { onLoginSuccess(d); return; }
-        throw new Error(d.error || 'Sign in failed');
+        if (!d.success) throw new Error(d.error || 'Sign in failed. Check the bot number and the password sent by your bot.');
+        onLoginSuccess(d);
       }).catch(function (e) {
-        if (btn) btn.classList.remove('busy');
+        if (btn) { btn.classList.remove('busy'); btn.disabled = false; }
         var msg = (e && e.message) || 'Sign in failed';
-        if (msg.indexOf('Wrong') >= 0) { var a = att(); var left = (a.left == null ? 4 : a.left - 1); setAtt({ left: left }); showAtt(true); }
+        if (msg.toLowerCase().indexOf('wrong') >= 0 || msg.toLowerCase().indexOf('password') >= 0) {
+          var a = att(); var left = (a.left == null ? 4 : Math.max(0, a.left - 1)); setAtt({ left: left }); showAtt(true);
+        }
         EH.toast(msg, 'er');
       });
       function onLoginSuccess(d) {
-        if (btn) btn.classList.remove('busy');
+        if (btn) { btn.classList.remove('busy'); btn.disabled = false; }
         setAtt(null);
-        mb = { token: d.token, server: d.server || '', number: number, settings: d.settings || {}, password: pass };
-        saveSaved([]);
+        mb = { token: d.token, server: d.server || (d.bot && (d.bot.server || d.bot.engine)) || '', number: number, settings: d.settings || {}, password: pass };
+        var l = saved(), i = -1; l.forEach(function (b, k) { if (b.number === number) i = k; });
+        var en = { number: number, password: pass, lastLogin: Date.now() };
+        if (i >= 0) l[i] = en; else l.push(en); saveSaved(l);
         EH.buzz(15); EH.toast('Bot unlocked ✓', 'ok'); panel();
       }
     }
@@ -111,18 +115,18 @@
     function panel() {
       if (!mb) { loginView(); return; } var s = mb.settings || {}, mode = s.mode || 'public';
       body.innerHTML =
-        '<div class="card rise bt-head" style="--i:0"><div class="ri" style="--a:#34d399;--b:#059669;width:46px;height:46px;border-radius:16px;font-size:23px">' + ic('robot') + '</div><div class="rt"><small>Signed in as</small><b>' + esc(mb.number) + '</b></div>' +
+        '<div class="card rise bt-head" style="--i:0"><div class="ri" style="--a:#34d399;--b:#059669;width:46px;height:46px;border-radius:16px;font-size:23px">' + ic('robot') + '</div><div class="rt"><small>Signed in as</small><b>+' + esc(mb.number) + '</b></div>' +
           '<button class="btn alt sm tap" data-out>' + ic('logout') + ' Logout</button></div>' +
         '<div class="card rise mode-row" style="--i:1"><span>🛠️ Mode</span><div class="seg" data-mode><button data-m="public" class="' + (mode === 'public' ? 'on' : '') + '">public</button><button data-m="private" class="' + (mode === 'private' ? 'on' : '') + '">private</button></div></div>' +
         SEC.map(function (x) { return '<div class="acc' + (x[6] ? ' gold' : '') + (open[x[0]] ? ' open' : '') + '"><button type="button" class="acc-h tap" data-ah="' + x[0] + '"><span class="ri" style="--a:' + x[2] + ';--b:' + x[3] + (x[6] ? ';color:#3a2600' : '') + '">' + ic(x[1]) + '</span><span class="acc-t">' + x[4] + x[5] + '</span>' + ic('chevD', 'chev') + '</button><div class="acc-b" data-ab="' + x[0] + '"></div></div>'; }).join('') + EH.adCard() +
-        '<div class="sec"><h3>Handy commands</h3><span>Tap to copy</span></div><div class="card"><div class="chips">' + CMDS.map(function (c) { return '<button type="button" class="chip cmd tap" data-cmd="' + esc(c) + '">' + esc(c) + '</button>'; }).join('') + '</div><div class="note" style="margin:10px 2px 0">Send these to your bot on WhatsApp. <b>.password</b> sends you the current password again.</div></div>' +
+        '<div class="sec"><h3>Handy commands</h3><span>Tap to copy</span></div><div class="card"><div class="chips">' + CMDS.map(function (c) { return '<button type="button" class="chip cmd tap" data-cmd="' + esc(c) + '">' + esc(c) + '</button>'; }).join('') + '</div><div class="note" style="margin:10px 2px 0">Send these to your bot on WhatsApp. <b>.password</b> sends you a new copy of your password.</div></div>' +
         '<div class="grp" style="margin-top:14px"><div class="row tap" data-go="deploy"><div class="ri" style="--a:#34d399;--b:#059669">' + ic('rocket') + '</div><div class="rt"><b>Add another bot</b><small>Pair a new WhatsApp number</small></div>' + ic('chevR', 'chev') + '</div>' +
           '<div class="row tap" data-go="tutorial"><div class="ri" style="--a:#fb923c;--b:#ea580c">' + ic('play') + '</div><div class="rt"><b>Watch the tutorial</b><small>Pair and manage your bot step by step</small></div>' + ic('chevR', 'chev') + '</div></div>';
       $$('[data-m]', body).forEach(function (b) { b.onclick = function () { var v = b.dataset.m; $$('[data-m]', body).forEach(function (x) { x.classList.toggle('on', x === b); }); set('mode', v).catch(function () { $$('[data-m]', body).forEach(function (x) { x.classList.toggle('on', x.dataset.m === mode); }); }); }; });
       $$('[data-cmd]', body).forEach(function (c) { c.onclick = function () { EH.copy(c.dataset.cmd, c.dataset.cmd + ' copied'); }; });
       $$('[data-ah]', body).forEach(function (h) { h.onclick = function () { toggle(h.dataset.ah); }; });
       Object.keys(open).forEach(function (k) { if (open[k]) fill(k); });
-      $('[data-out]', body).onclick = function () { var m = mb; mb = null; open = {}; saveSaved([]); if (m && m.token) EH.api('/api/managebot/logout', { method: 'POST', auth: false, body: { token: m.token } }); loginView(); EH.toast('Bot manager logged out. Sign in again with your bot password.', 'ok'); };
+      $('[data-out]', body).onclick = function () { var m = mb; mb = null; open = {}; EH.api('/api/managebot/logout', { method: 'POST', auth: false, body: { server: m.server, token: m.token } }); loginView(); };
       EH.mountAds(scr);
     }
     function fill(k) { var box = $('[data-ab="' + k + '"]', body); if (!box || !mb) return; var fresh = box.cloneNode(false); box.parentNode.replaceChild(fresh, box); box = fresh; if (k === 'owner') renderOwner(box); else if (k === 'group') renderGroup(box); else if (k === 'premium') renderPremium(box); else if (k === 'usage') renderUsage(box); }
@@ -173,7 +177,7 @@
     b.innerHTML = '<div class="note" style="margin:0 4px 12px">These are defaults for groups that never set their own. A group\'s own command always wins.</div><div class="grp">' + G.map(function (g) { return rowT(g[1], g[2], g[0], !!feats[g[0]], g[3]) + (g[4] ? '<div class="row" style="padding-top:0"><div class="rt"><small class="warn">' + ic('warn') + ' ' + g[4] + '</small></div></div>' : ''); }).join('') + '</div>';
     wireToggles(b, true); return {};
   }
-  function premium(scr) { return renderPremium(EH.frame(scr, { bar: 'push', title: 'Premium settings', sub: mb.number }).body); }
+  function premium(scr) { return renderPremium(EH.frame(scr, { bar: 'push', title: 'Premium settings', sub: '+' + mb.number }).body); }
   function renderPremium(b) {
     var d = null, img = null; b.innerHTML = '<div class="spinner"></div>';
     var q = function () { return '?server=' + encodeURIComponent(mb.server) + '&token=' + encodeURIComponent(mb.token) + '&number=' + encodeURIComponent(mb.number || ''); };
@@ -199,7 +203,7 @@
         fld('Anti-call message', 'What people who call you get while Anti-call is on. Leave empty for the default.', '<textarea class="inp" id="pCall" rows="3" maxlength="500"' + (can && msgs ? '' : ' disabled') + '>' + esc(d.anticallMessage || '') + '</textarea>') +
         '<div class="grp">' + sw('pCR', 'Enable channel react', (d.channelReact === undefined ? 'Available once your bot\'s server is updated. ' : '') + 'Use <b>.chreact</b> in your bot to react to a channel post. It uses your account\'s Premium free reacts first, then 1 coin each.', !!d.channelReact, d.channelReact === undefined ? ' disabled' : dis) +
           sw('pPV', 'Enable poll vote', (d.pollVote === undefined ? 'Available once your bot\'s server is updated. ' : '') + 'Use <b>.pollvote</b> in your bot to vote on a channel poll. It uses your account\'s Premium free votes first, then 1 coin each.', !!d.pollVote, d.pollVote === undefined ? ' disabled' : dis) + '</div>' +
-        '<button class="btn gold block tap" style="margin-top:18px" data-save' + (prem ? dis : '') + '>' + ic(can ? 'check' : prem ? 'lock' : 'crown') + ' ' + (can ? 'Save Premium settings' : prem ? 'Waiting for your bot\'s server' : 'Upgrade ' + esc(mb.number)) + '</button>';
+        '<button class="btn gold block tap" style="margin-top:18px" data-save' + (prem ? dis : '') + '>' + ic(can ? 'check' : prem ? 'lock' : 'crown') + ' ' + (can ? 'Save Premium settings' : prem ? 'Waiting for your bot\'s server' : 'Upgrade +' + esc(mb.number)) + '</button>';
       if (!prem) { var trap = function (e) { if (e.target.closest('[data-bup]')) return; e.preventDefault(); e.stopPropagation(); if (e.target.blur) e.target.blur(); if (Date.now() - (b._la || 0) > 500) { b._la = Date.now(); EH.upgradeBot(); } };
         $$('[disabled]', b).forEach(function (x) { x.removeAttribute('disabled'); }); b.addEventListener('click', function (e) { if (e.target.closest('input,textarea,label.btn,.sw,[data-save]')) trap(e); }, true); b.addEventListener('focusin', function (e) { if (e.target.matches('input,textarea')) trap(e); }, true); }
       var pf = $('#pFile', b); if (pf) pf.onchange = function () { var file = pf.files && pf.files[0]; pf.value = ''; if (!file) return; if (!/^image\//.test(file.type)) return EH.toast('Choose a picture', 'er');
@@ -228,7 +232,7 @@
     }
     load(); return {};
   }
-  function usage(scr) { return renderUsage(EH.frame(scr, { bar: 'push', title: 'Bot usage', sub: mb.number }).body); }
+  function usage(scr) { return renderUsage(EH.frame(scr, { bar: 'push', title: 'Bot usage', sub: '+' + mb.number }).body); }
   function renderUsage(b) {
     function load() {
       b.innerHTML = '<div class="spinner"></div>';
