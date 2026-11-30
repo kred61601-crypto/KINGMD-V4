@@ -4,6 +4,22 @@
     "api/[...path].js": {
       "includeFiles": "public/**/*",
       "maxDuration": 60
+    },
+    "api/auth/register.js": {
+      "includeFiles": "public/**/*",
+      "maxDuration": 60
+    },
+    "api/auth/login.js": {
+      "includeFiles": "public/**/*",
+      "maxDuration": 60
+    },
+    "api/auth/forgot-password.js": {
+      "includeFiles": "public/**/*",
+      "maxDuration": 60
+    },
+    "api/auth/reset-password.js": {
+      "includeFiles": "public/**/*",
+      "maxDuration": 60
     }
   }
 }

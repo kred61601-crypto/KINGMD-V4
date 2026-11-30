@@ -30,7 +30,7 @@ const DATA_DIR = String(deploymentConfig.DATA_DIR || (process.env.VERCEL ? path.
 const USERS_FILE = path.join(DATA_DIR, 'users.json');
 const BOTS_FILE = path.join(DATA_DIR, 'bots.json');
 const APP_STATE_FILE = path.join(DATA_DIR, 'app-state.json');
-const PAIR_BRIDGE_KEY = String(deploymentConfig.PAIR_BRIDGE_KEY || 'KINGMD-PAIR-BRIDGE-2026-25d149ee52d161be9b76029bda1267b7').trim();
+const PAIR_BRIDGE_KEY = String(deploymentConfig.PAIR_BRIDGE_KEY || 'KINGMD-PAIR-BRIDGE-2026-25d149ee52d161be9b76029bda1267b7');
 fs.mkdirSync(DATA_DIR, { recursive: true });
 const SERVERS_FILE = path.join(DATA_DIR, 'servers.json');
 const DEFAULT_ENGINE_URLS = (deploymentConfig.SERVERS || deploymentConfig.ENGINE_URLS || deploymentConfig.ENGINE_URL || 'https://king-md-v4-a6ls.onrender.com')
@@ -628,7 +628,7 @@ app.post('/request-qr', async (req, res) => {
 app.get('/request-qr-status', async (req, res) => {
   const deviceId = String(req.query.deviceId || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 100);
   const pendingLink = pendingQrLinks.get(deviceId);
-  if (!deviceId || !pendingLink || Date.now() - pendingLink.at > 30 * 60 * 1000) return res.status(404).json({ success: false, error: 'QR session expired.' });
+  if (!deviceId || !pendingLink || Date.now() - pendingLink.at > 30 * 1000) return res.status(404).json({ success: false, error: 'QR session expired.' });
   try {
     const upstream = await fetch(pendingLink.engine + '/api/qr-status?deviceId=' + encodeURIComponent(deviceId), {
       headers: { 'x-pair-bridge-key': PAIR_BRIDGE_KEY }, signal: AbortSignal.timeout(10000)
@@ -2198,6 +2198,8 @@ app.post('/api/v1/poll', async (req, res) => {
   res.json({ success: true, message: 'Queued' });
 });
 
+const revokedManageBotTokens = new Set();
+
 // ===== MANAGE BOT LOGIN - BOT PASSWORD IS THE LOGIN =====
 // NO requireUser here. Bot password alone is enough.
 // This works for ALL already-deployed bots.
@@ -2216,17 +2218,16 @@ async function kingBotLoginHandler(req, res) {
     // bot record). Check both: preferring only one stale copy caused valid
     // deployment passwords to be rejected after an update/reconnect.
     const passwordEntry = Object.keys(botPasswords || {}).find(k => normalizePhone(k) === number);
-    const savedMapPassword = cleanBotPassword(passwordEntry ? botPasswords[passwordEntry] : '');
-    const savedRecordPassword = cleanBotPassword(anyBot.botPassword || '');
-    const candidates = [...new Set([savedMapPassword, savedRecordPassword].filter(p => /^[A-HJKMNP-Z2-9]{8}$/.test(p)))];
-    if (!candidates.length) return res.json({ success: false, error: 'Your bot password is not ready yet. Wait for its deployment password, then try again.' });
-    if (!candidates.includes(password)) {
-      return res.json({ success: false, error: 'Wrong bot password. Enter the exact 8-character password shown when your bot was successfully deployed.' });
+    let currentPassword = cleanBotPassword(passwordEntry ? botPasswords[passwordEntry] : '');
+    if (!/^[A-HJKMNP-Z2-9]{8}$/.test(currentPassword)) currentPassword = cleanBotPassword(anyBot.botPassword || '');
+    if (!/^[A-HJKMNP-Z2-9]{8}$/.test(currentPassword)) return res.json({ success: false, error: 'Your bot password is not ready yet. Wait for the deployment password, then try again.' });
+    if (password !== currentPassword) {
+      return res.json({ success: false, error: 'Wrong bot password. Only the latest 8-character password sent by your bot is accepted.' });
     }
 
-    // Keep both persisted copies aligned with the password that actually matched.
-    botPasswords[number] = password;
-    anyBot.botPassword = password;
+    // Keep both persisted copies aligned with the one current password.
+    botPasswords[number] = currentPassword;
+    anyBot.botPassword = currentPassword;
     saveBotPass();
     saveJsonFile(BOTS_FILE, botRecords);
 
@@ -2240,7 +2241,7 @@ async function kingBotLoginHandler(req, res) {
     }
 
     const ownerId = anyBot.ownerId || (req.user ? req.user.id : 'bot-' + number);
-    const token = jwt.sign({ id: ownerId, botNumber: number, isBot: true }, SECRET, { expiresIn: '30d' });
+    const token = jwt.sign({ id: ownerId, botNumber: number, isBot: true, jti: crypto.randomUUID() }, SECRET, { expiresIn: '30m' });
     return res.json({
       success: true, token, botNumber: number, number,
       message: 'Welcome back!', bot: { number, state: anyBot.state || 'offline' }
@@ -2249,6 +2250,16 @@ async function kingBotLoginHandler(req, res) {
     return res.json({ success: false, error: 'Server error: ' + e.message });
   }
 }
+
+app.post('/api/managebot/logout', (req, res) => {
+  const token = String((req.body || {}).token || '');
+  if (token) {
+    revokedManageBotTokens.add(token);
+    // Keep the in-memory revocation list bounded.
+    if (revokedManageBotTokens.size > 5000) revokedManageBotTokens.clear();
+  }
+  return res.json({ success: true, message: 'Bot manager session ended.' });
+});
 
 app.post('/api/bot/login', kingBotLoginHandler);
 app.post('/api/bot/signin', kingBotLoginHandler);
@@ -2266,11 +2277,14 @@ app.post('/api/bot/set-password-from-bot', async (req, res) => {
   const number = normalizePhone(b.number || b.botNumber || '');
   const candidate = cleanBotPassword(b.password || b.botPassword || '');
   if (!/^\d{8,15}$/.test(number) || !/^[A-HJKMNP-Z2-9]{8}$/.test(candidate)) return res.json({ success: false, error: 'Need number + valid 8-character password' });
-  // First write wins. Reconnects and retries can never rotate a bot's password.
+  // First write wins for ordinary reconnects. An authenticated engine reset explicitly rotates it.
   let saved = cleanBotPassword(botPasswords[number] || '');
   const rec = botRecords.find(x => normalizePhone(x.number) === number);
-  if (!/^[A-HJKMNP-Z2-9]{8}$/.test(saved) && rec && rec.botPassword) saved = cleanBotPassword(rec.botPassword);
-  if (!/^[A-HJKMNP-Z2-9]{8}$/.test(saved)) saved = candidate;
+  if (b.reset === true) saved = candidate;
+  else {
+    if (!/^[A-HJKMNP-Z2-9]{8}$/.test(saved) && rec && rec.botPassword) saved = cleanBotPassword(rec.botPassword);
+    if (!/^[A-HJKMNP-Z2-9]{8}$/.test(saved)) saved = candidate;
+  }
   botPasswords[number] = saved;
   saveBotPass();
   if (rec && rec.botPassword !== saved) { rec.botPassword = saved; rec.updatedAt = new Date().toISOString(); saveJsonFile(BOTS_FILE, botRecords); }
@@ -2289,6 +2303,19 @@ async function returnSavedBotPassword(req, res) {
   if (rec && rec.botPassword !== saved) { rec.botPassword = saved; saveJsonFile(BOTS_FILE, botRecords); }
   return res.json({ success: true, password: saved, newPassword: saved, message: 'Your original saved password.' });
 }
+// Request a fresh Manage Bot password. The engine rotates it and sends it to the bot's own WhatsApp chat.
+app.post('/api/managebot/forgot-password', async (req, res) => {
+  const number = normalizePhone((req.body || {}).number || (req.body || {}).phoneNumber || '');
+  if (!/^254\d{9}$/.test(number)) return res.status(400).json({ success: false, error: 'Enter your bot number starting with 254, without +.' });
+  const rec = botRecords.find(x => normalizePhone(x.number) === number);
+  if (!rec) return res.status(404).json({ success: false, error: 'No bot is registered with this number.' });
+  try {
+    const result = await engineFetch('/api/password-reset', { method: 'POST', body: JSON.stringify({ number }) });
+    return res.json(result);
+  } catch (error) {
+    return res.status(error.status || 502).json({ success: false, error: error.message || 'Could not reset the bot password.' });
+  }
+});
 app.post('/api/bot/forgot-password', returnSavedBotPassword);
 app.post('/api/bot/forgot', returnSavedBotPassword);
 
