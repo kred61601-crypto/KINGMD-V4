@@ -25,14 +25,14 @@
     }
     function paint() {
       if (!data) return; clearInterval(cd); clearInterval(adT);
-      var sp = data.spin, can = sp.canSpin; if (!can && sp.nextSpinAt && Date.parse(sp.nextSpinAt) <= Date.now()) { sp = Object.assign({}, sp, { canSpin: true, respin: false }); can = true; }
+      var sp = data.spin || { segments: null, canSpin: false, unavailable: true }, can = !!sp.canSpin; if (!can && sp.nextSpinAt && Date.parse(sp.nextSpinAt) <= Date.now()) { sp = Object.assign({}, sp, { canSpin: true, respin: false }); can = true; }
       var prize = sp.todayPrize, coin = /^coin/.test(prize || '');
       body.innerHTML = '<div class="card rise spin-card"><div class="pf-t">' + ic('gift') + ' Daily Spin</div>' + wheelHtml(sp) +
-        '<div class="spin-state" data-state>' + (can ? '<b>' + (sp.respin ? 'Try again!' : 'Your spin is ready!') + '</b><span>Tap START, then tap STOP on a coin</span>' : '<b>' + (coin ? 'Today you won ' + esc((KIND[prize] || [])[1] || '') .toLowerCase() + '!' : 'Nothing today') + '</b><span>Next spin in <b data-cd style="color:var(--p)">--:--:--</b></span>') + '</div><div data-sres></div></div>' +
+        '<div class="spin-state" data-state>' + (sp.unavailable ? '<b>Daily spin temporarily unavailable</b><span>Your tasks are still available below.</span>' : can ? '<b>' + (sp.respin ? 'Try again!' : 'Your spin is ready!') + '</b><span>Tap START, then tap STOP on a coin</span>' : '<b>' + (coin ? 'Today you won ' + esc((KIND[prize] || [])[1] || '') .toLowerCase() + '!' : 'Nothing today') + '</b><span>Next spin in <b data-cd style="color:var(--p)">--:--:--</b></span>') + '</div><div data-sres></div></div>' +
         '<div data-adcoin></div><div class="sec"><h3>One-time tasks</h3></div><div data-tasks></div>' + EH.adCard();
-      var sb = $('[data-spin]', body); if (!can) sb.disabled = true, sb.classList.add('dim'); sb.onclick = doSpin; ptr(rot);
-      if (can && sp.needAd) { sb.disabled = true; sb.classList.add('dim'); if (!spinAd && sp.adOpen) spinAd = { token: sp.adOpen.token, at: Date.parse(sp.adOpen.at) }; spinAdPaint(); }
-      if (!can && sp.nextSpinAt) { var target = Date.parse(sp.nextSpinAt), tick = function () { var el = $('[data-cd]', body); if (!el) { clearInterval(cd); return; } var ms = target - Date.now(); if (ms <= 0) { clearInterval(cd); load(); return; } el.textContent = pad(Math.floor(ms / 3600000)) + ':' + pad(Math.floor(ms % 3600000 / 60000)) + ':' + pad(Math.floor(ms % 60000 / 1000)); }; tick(); cd = setInterval(tick, 1000); }
+      var sb = $('[data-spin]', body); if (sp.unavailable) { sb.disabled = true; sb.classList.add('dim'); sb.textContent = '—'; } else { if (!can) sb.disabled = true, sb.classList.add('dim'); sb.onclick = doSpin; } ptr(rot);
+      if (!sp.unavailable && can && sp.needAd) { sb.disabled = true; sb.classList.add('dim'); if (!spinAd && sp.adOpen) spinAd = { token: sp.adOpen.token, at: Date.parse(sp.adOpen.at) }; spinAdPaint(); }
+      if (!sp.unavailable && !can && sp.nextSpinAt) { var target = Date.parse(sp.nextSpinAt), tick = function () { var el = $('[data-cd]', body); if (!el) { clearInterval(cd); return; } var ms = target - Date.now(); if (ms <= 0) { clearInterval(cd); load(); return; } el.textContent = pad(Math.floor(ms / 3600000)) + ':' + pad(Math.floor(ms % 3600000 / 60000)) + ':' + pad(Math.floor(ms % 60000 / 1000)); }; tick(); cd = setInterval(tick, 1000); }
       paintAdcoin(); paintTasks(); EH.mountAds(scr);
     }
     /* START turns the wheel at once (nothing waits for the server). The next tap stops it right there; the slice under the pointer is sent and is what you get. */
@@ -105,7 +105,8 @@
 
     function paintTasks() {
       var list = $('[data-tasks]', body); if (!list) return; var tasks = (data.oneTime || []).slice().sort(function (a, b) { return a.completed === b.completed ? 0 : a.completed ? 1 : -1; });
-      if (!tasks.length || tasks.every(function (t) { return t.completed; })) { list.innerHTML = '<div class="empty"><div class="ei" style="color:#4ade80">' + ic('check') + '</div><b>All tasks completed!</b><p>Spin the wheel every day for more coins.</p></div>'; return; }
+      if (!tasks.length) { list.innerHTML = '<div class="empty"><div class="ei">' + ic('list') + '</div><b>No tasks yet</b><p>New tasks will appear here when they are available.</p></div>'; return; }
+      if (tasks.every(function (t) { return t.completed; })) { list.innerHTML = '<div class="empty"><div class="ei" style="color:#4ade80">' + ic('check') + '</div><b>All tasks completed!</b><p>Spin the wheel every day for more coins.</p></div>'; return; }
       list.innerHTML = '<div class="grp">' + tasks.map(function (t) {
         var ref = t.type === 'referral', soc = t.type === 'socials', sub = ref ? t.progress + '/' + t.target + ' referrals · ' + (t.completed ? 'coin claimed' : '+' + t.reward + ' coin') : soc ? t.progress + '/' + t.target + ' followed · ' + (t.completed ? 'coin claimed' : 'follow all ' + t.target + ' channels to claim +' + t.reward + ' coin') : '+' + t.reward + ' coin';
         var act = t.completed ? '<span class="chip ok">' + ic('check') + ' Claimed</span>' : (ref && !t.eligible) ? '<button class="btn alt sm tap" data-ref>' + ic('copy') + ' Copy link</button>' : t.eligible ? '<button class="btn sm tap" data-done="' + esc(t.id) + '">Claim</button>' : '';
