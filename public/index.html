@@ -3928,17 +3928,18 @@ const A = {
     try {
       const res = await fetch('/api/tasks', { headers: { 'x-auth-token': this.token } });
       const data = await res.json();
-      if (!res.ok || !data.success) throw new Error(data.error || 'Could not load tasks');
-      this._tasksData = { ...data, oneTime: Array.isArray(data.oneTime) ? data.oneTime : [] };
+      if (!res.ok || !data.success) throw new Error(data.error || 'Tasks unavailable');
+      data.oneTime = Array.isArray(data.oneTime) ? data.oneTime : [];
+      this._tasksData = data;
       try { localStorage.setItem(this._tasksKey(), JSON.stringify(data)); } catch (_) {}
       this._renderOneTimeTasks();
       this._renderDailyTask();
       this._renderAdCoin();
-    } catch (e) {
+    } catch (_) {
       const list = document.getElementById('oneTimeTasksList');
-      if (list) list.innerHTML = '<div class="empty"><p>Tasks are temporarily unavailable. Try again shortly.</p></div>';
+      if (list) list.innerHTML = '<div class="empty"><p>Tasks could not load. Tap refresh to try again.</p></div>';
       const daily = document.getElementById('dailyTaskCard');
-      if (daily && !this._tasksData) daily.innerHTML = '<div class="empty"><p>Daily task is temporarily unavailable.</p></div>';
+      if (daily && !this._tasksData) daily.innerHTML = '<div class="empty"><p>Daily spin is temporarily unavailable.</p></div>';
     }
   },
 
@@ -3947,7 +3948,7 @@ const A = {
     if (!list || !this._tasksData) return;
     const tasks = [...this._tasksData.oneTime].sort((a, b) => (a.completed === b.completed) ? 0 : a.completed ? 1 : -1);
     if (!tasks.length) {
-      list.innerHTML = `<div class="empty"><i class="fas fa-list-check"></i><p>No tasks yet. Check back soon.</p></div>`;
+      list.innerHTML = `<div class="empty"><i class="fas fa-list-check"></i><p>No one-time tasks yet. Check back later.</p></div>`;
       return;
     }
     if (tasks.every(t => t.completed)) {
@@ -11118,22 +11119,22 @@ async _doPair() {
   async adminLoadPageStatus() {
     const list = document.getElementById('pageToggleList');
     try {
-      const res = await fetch('/api/pages/status', { headers: { 'x-auth-token': this.token } });
+      const res = await fetch('/api/pages/status');
       const data = await res.json();
-      if (!res.ok || !data.success) throw new Error(data.error || 'Could not load page status');
+      if (!data.success) throw new Error();
       list.innerHTML = Object.entries(this._pageLabels).map(([key, label]) => {
         const on = data.pages[key] !== false;
         return `<div class="page-toggle-row">
           <div><strong>${label}</strong><div style="font-size:.74rem;color:var(--t2)">${on ? 'Live' : 'Under maintenance'}</div></div>
-          <label class="mbsw"><input type="checkbox" ${on ? 'checked' : ''} onchange="A.adminTogglePage('${key}')"><span class="mbslider"></span></label>
+          <label class="mbsw"><input type="checkbox" ${on ? 'checked' : ''} onchange="A.adminTogglePage('${key}', this.checked)"><span class="mbslider"></span></label>
         </div>`;
       }).join('');
     } catch { list.innerHTML = '<div class="empty"><p>Failed to load page status</p></div>'; }
   },
 
-  async adminTogglePage(key) {
+  async adminTogglePage(key, enabled) {
     try {
-      const res = await fetch('/api/admin/pages/toggle', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-auth-token': this.token }, body: JSON.stringify({ page: key }) });
+      const res = await fetch('/api/admin/pages/toggle', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-auth-token': this.token }, body: JSON.stringify({ page: key, enabled: !!enabled }) });
       const data = await res.json();
       if (data.success) this.toast(`${this._pageLabels[key]} is now ${data.enabled ? 'live' : 'under maintenance'}`, 'ok');
       else this.toast(data.error || 'Failed', 'er');
@@ -11415,12 +11416,11 @@ async _doPair() {
 
   async adminLoadSettings() {
     try {
-      const res = await fetch('/api/community/status', { headers: { 'x-auth-token': this.token } });
+      const res = await fetch('/api/community/status', { cache: 'no-store', headers: { 'x-auth-token': this.token || '' } });
       const data = await res.json();
-      if (!res.ok || data.success === false) throw new Error(data.error || 'Could not load community settings');
-      this.adminSettings = data;
-      this._updateChatToggles(data);
-    } catch {}
+      if (!res.ok || !data || data.success !== true) throw new Error(data?.error || 'Community settings unavailable');
+      this.adminSettings = data; this._updateChatToggles(data); return true;
+    } catch (_) { this.adminSettings = null; return false; }
   },
 
   _updateChatToggles(s) {
@@ -11443,7 +11443,8 @@ async _doPair() {
 
   async adminToggle(key) {
     if (!this.token) { this.toast('Please log in as admin', 'er'); return; }
-    if (!this.adminSettings) await this.adminLoadSettings();
+    if (this._communityToggleBusy) return;
+    if (!this.adminSettings && !(await this.adminLoadSettings())) { this.toast('Could not load community settings. Check your connection and refresh.', 'er'); return; }
     const keyMap = { communityEnabled: 'enabled', communityLocked: 'locked', lockedAdminOnly: 'lockedAdminOnly', giftEnabled: 'giftEnabled', lockWithGift: 'lockWithGift' };
     const settingKey = keyMap[key];
     if (!settingKey || !this.adminSettings || typeof this.adminSettings[settingKey] !== 'boolean') {
@@ -11451,6 +11452,7 @@ async _doPair() {
     }
     const current = this.adminSettings[settingKey];
     const update = {}; update[key] = !current;
+    this._communityToggleBusy = true;
     try {
       const res = await fetch('/api/admin/community/settings', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-auth-token': this.token }, body: JSON.stringify(update) });
       const data = await res.json();
@@ -11460,7 +11462,8 @@ async _doPair() {
         this._updateChatToggles(s);
         this.toast(`${key} toggled`, 'ok');
       } else this.toast(data.error || 'Failed', 'er');
-    } catch { this.toast('Error', 'er'); }
+    } catch { this.toast('Could not save community setting. Try again.', 'er'); }
+    finally { this._communityToggleBusy = false; }
   },
 
   async adminLoadUsers(search = '') {
