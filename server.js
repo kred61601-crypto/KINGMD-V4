@@ -25,7 +25,7 @@ app.use(express.static(path.join(__dirname, 'public')));
 const PORT = process.env.PORT || 10000;
 const APP_URL = String(deploymentConfig.APP_URL || (process.env.VERCEL_URL ? 'https://' + process.env.VERCEL_URL : '')).replace(/\/+$/, '');
 // Built-in testing secret: signup/login work immediately without Vercel env vars. Replace with a private secret before public production use.
-const JWT_SECRET = String(deploymentConfig.JWT_SECRET || 'KING-MD-V4-TEST-ONLY-SECRET-CHANGE-BEFORE-PRODUCTION-2026');
+const JWT_SECRET = String(deploymentConfig.JWT_SECRET || 'KINGMD-WEBSITE-SESSION-SECRET-2026-7d87fd1b740f3cc5f7be31b5253852c5');
 const DATA_DIR = String(deploymentConfig.DATA_DIR || (process.env.VERCEL ? path.join('/tmp', 'king-md-data') : path.join(__dirname, 'data')));
 const USERS_FILE = path.join(DATA_DIR, 'users.json');
 const BOTS_FILE = path.join(DATA_DIR, 'bots.json');
