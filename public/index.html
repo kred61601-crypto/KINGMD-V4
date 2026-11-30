@@ -5951,7 +5951,10 @@ const A = {
       + '<scr' + `ipt>atOptions={'key':'${key}','format':'iframe','height':50,'width':320,'params':{}};</scr` + 'ipt>'
       + '<scr' + `ipt src="${this._AD_CODE.bannerSrc}${key}"></scr` + 'ipt>'
       + '<scr' + `ipt>(function(){var l=-1;function s(){var h=document.body.scrollHeight;if(h!==l){l=h;parent.postMessage({ehAd:${JSON.stringify(slotId)},h:h},'*');}}try{new ResizeObserver(s).observe(document.body)}catch(e){}setInterval(s,1500);s();})();</scr` + 'ipt>'
-      + '</body></html>';
+      + '<script>
+(async function(){try{const r=await fetch('/api/version',{cache:'no-store'});const d=await r.json();if(d&&d.success&&d.version){document.querySelectorAll('[data-app-version]').forEach(e=>e.textContent='v'+d.version);const meta=document.querySelector('meta[name="app-version"]');if(meta)meta.content=d.version;}}catch(e){console.warn('Version check unavailable',e);}})();
+</script>
+</body></html>';
     if (!this._adMsg) {
       this._adMsg = true;
       // the frame says when the banner is there; one that never filled stays hidden (no empty strip)
@@ -13929,6 +13932,9 @@ if(typeof A!=='undefined'){
 }
 document.addEventListener('change',e=>{if(e.target&&e.target.id==='ppCountry'&&window.A){const c=opts.find(x=>x.id===e.target.value);const b=el('ppBtn');if(b)b.disabled=!c||!c.live;if(!c?.live&&el('ppMethods'))el('ppMethods').textContent=`Coming Soon - ${c.country} is still waiting. Card payment coming soon.`}});
 })();
+</script>
+<script>
+(async function(){try{const r=await fetch('/api/version',{cache:'no-store'});const d=await r.json();if(d&&d.success&&d.version){document.querySelectorAll('[data-app-version]').forEach(e=>e.textContent='v'+d.version);const meta=document.querySelector('meta[name="app-version"]');if(meta)meta.content=d.version;}}catch(e){console.warn('Version check unavailable',e);}})();
 </script>
 </body>
 </html>
