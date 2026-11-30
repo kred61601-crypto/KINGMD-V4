@@ -1123,13 +1123,17 @@ let communitySettings = global.__KING_COMMUNITY_SETTINGS || { ...DEFAULT_COMMUNI
 global.__KING_COMMUNITY_SETTINGS = communitySettings;
 function saveCommunitySettings() { global.__KING_COMMUNITY_SETTINGS = communitySettings; try { saveJsonFile(COMMUNITY_SETTINGS_FILE, communitySettings); } catch (_) {} }
 function isCommunityAdmin(account) { return !!(account && (account.isAdmin || isOwner(account.email, account.phone))); }
-app.get('/api/community/status', (req, res) => res.json({ success: true, ...communitySettings, communityEnabled: communitySettings.enabled, communityLocked: communitySettings.locked }));
+app.get('/api/community/status', (req, res) => {
+  communitySettings = global.__KING_COMMUNITY_SETTINGS || communitySettings;
+  res.json({ success: true, ...communitySettings, communityEnabled: communitySettings.enabled, communityLocked: communitySettings.locked });
+});
 app.post('/api/admin/community/settings', requireUser, (req, res) => {
   if (!isCommunityAdmin(req.account)) return res.status(403).json({ success: false, error: 'Admin only' });
   const map = { communityEnabled: 'enabled', communityLocked: 'locked', lockedAdminOnly: 'lockedAdminOnly', giftEnabled: 'giftEnabled', lockWithGift: 'lockWithGift' };
   const body = req.body || {};
   const key = Object.keys(map).find(k => Object.prototype.hasOwnProperty.call(body, k));
   if (!key || typeof body[key] !== 'boolean') return res.status(400).json({ success: false, error: 'Invalid community setting' });
+  communitySettings = global.__KING_COMMUNITY_SETTINGS || communitySettings;
   communitySettings[map[key]] = body[key];
   saveCommunitySettings();
   res.json({ success: true, settings: {
@@ -1439,6 +1443,14 @@ let redeemCodes = global.__REDEEM_CODES || loadJsonFile(path.join(DATA_DIR, 'red
 global.__REDEEM_CODES = redeemCodes;
 let managedPages = global.__KING_PAGES || loadJsonFile(path.join(DATA_DIR, 'pages.json'), {});
 global.__KING_PAGES = managedPages;
+const PAGE_SETTINGS_FILE = path.join(DATA_DIR, 'page-settings.json');
+const DEFAULT_PAGE_SETTINGS = { channelReact: true, channelVote: true, manageBot: true, referEarn: true };
+let pageSettings = global.__KING_PAGE_SETTINGS || { ...DEFAULT_PAGE_SETTINGS, ...(loadJsonFile(PAGE_SETTINGS_FILE, {}) || {}) };
+global.__KING_PAGE_SETTINGS = pageSettings;
+function savePageSettings() {
+  global.__KING_PAGE_SETTINGS = pageSettings;
+  try { saveJsonFile(PAGE_SETTINGS_FILE, pageSettings); } catch (_) {}
+}
 app.get('/api/version', (_req, res) => res.json({ success: true, version: APP_VERSION, name: 'KING MD V4' }));
 app.post('/api/admin/app-update', requireUser, adminOnly, (req, res) => { addNotificationForAllUsers('update', 'KING MD V4 updated', String((req.body || {}).body || ('The app is now running v' + APP_VERSION))); res.json({ success: true, version: APP_VERSION }); });
 app.get('/api/admin/stats', requireUser, adminOnly, (_req, res) => {
@@ -1446,7 +1458,20 @@ app.get('/api/admin/stats', requireUser, adminOnly, (_req, res) => {
   res.json({ success: true, totalUsers: users.length, totalBots: counts.total, onlineBots: counts.online, totalServers: SERVER_LIST.length });
 });
 app.get('/api/admin/databases', requireUser, adminOnly, (_req, res) => res.json({ success: true, databases: [{ name: 'users', count: users.length }, { name: 'bots', count: botRecords.length }] }));
-app.get('/api/admin/pages', requireUser, adminOnly, (_req, res) => res.json({ success: true, pages: Object.entries(managedPages).map(([name, content]) => ({ name, content })) }));
+app.get('/api/admin/pages', requireUser, adminOnly, (_req, res) => res.json({
+  success: true,
+  pages: Object.entries(managedPages).map(([name, content]) => ({ name, content })),
+  settings: { ...pageSettings }
+}));
+app.post('/api/admin/pages/toggle', requireUser, adminOnly, (req, res) => {
+  const page = String((req.body || {}).page || '').trim();
+  if (!Object.prototype.hasOwnProperty.call(DEFAULT_PAGE_SETTINGS, page)) {
+    return res.status(400).json({ success: false, error: 'Unknown page.' });
+  }
+  pageSettings[page] = !pageSettings[page];
+  savePageSettings();
+  res.json({ success: true, page, enabled: pageSettings[page], pages: { ...pageSettings } });
+});
 app.post('/api/admin/pages/update', requireUser, adminOnly, (req, res) => {
   const b = req.body || {}, name = String(b.name || b.page || '').trim();
   if (!name) return res.status(400).json({ success: false, error: 'Page name is required.' });
@@ -1454,7 +1479,52 @@ app.post('/api/admin/pages/update', requireUser, adminOnly, (req, res) => {
   try { saveJsonFile(path.join(DATA_DIR, 'pages.json'), managedPages); } catch (_) {}
   res.json({ success: true, page: { name, content: managedPages[name] } });
 });
-app.get('/api/admin/redeem/list', requireUser, adminOnly, (_req, res) => res.json({ success: true, codes: redeemCodes }));
+
+// What's New / feature ticker / change log. These routes are consumed by the admin UI.
+const ANNOUNCEMENTS_FILE = path.join(DATA_DIR, 'announcements.json');
+let announcements = global.__KING_ANNOUNCEMENTS || loadJsonFile(ANNOUNCEMENTS_FILE, []);
+if (!Array.isArray(announcements)) announcements = [];
+global.__KING_ANNOUNCEMENTS = announcements;
+function saveAnnouncements() {
+  global.__KING_ANNOUNCEMENTS = announcements;
+  try { saveJsonFile(ANNOUNCEMENTS_FILE, announcements); } catch (_) {}
+}
+app.get('/api/announcements', (_req, res) => {
+  const active = (global.__KING_ANNOUNCEMENTS || announcements).filter(x => x && x.active !== false);
+  res.json({ success: true,
+    features: active.filter(x => x.type === 'feature').map(x => ({ id: x.id, title: x.title, body: x.body, date: x.date })),
+    changelog: active.filter(x => x.type === 'changelog').map(x => ({ id: x.id, title: x.title, body: x.body, version: x.version, date: x.date }))
+  });
+});
+app.get('/api/admin/announcements', requireUser, adminOnly, (_req, res) => res.json({ success: true, items: (global.__KING_ANNOUNCEMENTS || announcements) }));
+app.post('/api/admin/announcements', requireUser, adminOnly, (req, res) => {
+  const b = req.body || {}, type = b.type === 'changelog' ? 'changelog' : 'feature';
+  const title = String(b.title || '').trim().slice(0, 120);
+  const body = String(b.body || '').trim().slice(0, 1200);
+  const version = String(b.version || '').trim().slice(0, 30);
+  if (!title) return res.status(400).json({ success: false, error: 'Title is required.' });
+  const item = { id: crypto.randomUUID(), type, title, body, version, date: new Date().toISOString(), active: true };
+  announcements.unshift(item); saveAnnouncements();
+  addNotificationForAllUsers(type === 'changelog' ? 'update' : 'feature', title, body || (version ? 'KING MD V4 updated to v' + version : 'A new feature is available.'));
+  res.status(201).json({ success: true, item });
+});
+app.post('/api/admin/announcements/:id/toggle', requireUser, adminOnly, (req, res) => {
+  const item = announcements.find(x => x.id === req.params.id);
+  if (!item) return res.status(404).json({ success: false, error: 'Announcement not found.' });
+  item.active = item.active === false; saveAnnouncements();
+  res.json({ success: true, item });
+});
+app.delete('/api/admin/announcements/:id', requireUser, adminOnly, (req, res) => {
+  const before = announcements.length;
+  announcements = announcements.filter(x => x.id !== req.params.id);
+  if (announcements.length === before) return res.status(404).json({ success: false, error: 'Announcement not found.' });
+  saveAnnouncements(); res.json({ success: true });
+});
+
+app.get('/api/admin/redeem/list', requireUser, adminOnly, (_req, res) => {
+  redeemCodes = global.__REDEEM_CODES || redeemCodes;
+  res.json({ success: true, codes: redeemCodes });
+});
 app.get('/api/admin/redeemcodes', requireUser, adminOnly, (_req, res) => res.json({ success: true, codes: redeemCodes }));
 app.post('/api/admin/redeem/create', requireUser, adminOnly, (req, res) => {
   const b = req.body || {}, code = String(b.code || b.customCode || ('KING' + crypto.randomBytes(4).toString('hex'))).trim().toUpperCase();
@@ -1476,14 +1546,15 @@ app.post('/api/admin/redeemcodes/create', requireUser, adminOnly, (req, res) => 
 });
 app.delete('/api/admin/redeemcodes/:code', requireUser, adminOnly, (req, res) => { redeemCodes = redeemCodes.filter(x => x.code !== String(req.params.code).toUpperCase()); global.__REDEEM_CODES = redeemCodes; try { saveJsonFile(path.join(DATA_DIR, 'redeem-codes.json'), redeemCodes); } catch (_) {} res.json({ success: true }); });
 function claimRedeemCode(req, res) {
+  redeemCodes = global.__REDEEM_CODES || redeemCodes;
   const code = String((req.body || {}).code || '').trim().toUpperCase(); const item = redeemCodes.find(x => x.code === code);
-  if (!item || item.usedCount >= item.maxUses || (item.expiresAt && Date.parse(item.expiresAt) < Date.now())) return res.status(400).json({ success: false, error: 'Invalid or expired redeem code.' });
+  if (!item || Number(item.usedCount || 0) >= Number(item.maxUses || 1) || (item.expiresAt && Date.parse(item.expiresAt) < Date.now())) return res.status(400).json({ success: false, error: 'Invalid or expired redeem code.' });
   if (item.coins) req.account.coins = Number(req.account.coins || 0) + item.coins;
   if (item.premiumDays) { const base = Math.max(Date.now(), Date.parse(req.account.premiumUntil || '') || 0); req.account.premiumUntil = new Date(base + item.premiumDays * 86400000).toISOString(); req.account.isPremium = true; }
   if (item.type === 'bot_space') req.account.botSpaces = Number(req.account.botSpaces || 3) + Number(item.value || 1);
   if (item.type === 'referral') req.account.referralCredits = Number(req.account.referralCredits || 0) + Number(item.value || 0);
   if (item.type === 'verification') req.account.isVerified = true;
-  item.usedCount++; global.__REDEEM_CODES = redeemCodes; try { saveJsonFile(path.join(DATA_DIR, 'redeem-codes.json'), redeemCodes); } catch (_) {} saveUsers(); res.json({ success: true, message: 'Redeem code claimed successfully.', coins: req.account.coins || 0, code: item.code });
+  item.usedCount = Number(item.usedCount || 0) + 1; global.__REDEEM_CODES = redeemCodes; try { saveJsonFile(path.join(DATA_DIR, 'redeem-codes.json'), redeemCodes); } catch (_) {} saveUsers(); res.json({ success: true, message: 'Redeem code claimed successfully.', coins: req.account.coins || 0, code: item.code });
 }
 app.post('/api/redeem/claim', requireUser, claimRedeemCode);
 app.post('/api/redeem', requireUser, claimRedeemCode);
@@ -1887,7 +1958,10 @@ app.delete('/api/notifications/:id', requireUser, (req, res) => {
   res.json({ success: true });
 });
 
-app.get('/api/pages/status', (_req, res) => res.json({ success: true, pages: {}, turnstileSiteKey: null, maintenance: false }));
+app.get('/api/pages/status', (_req, res) => {
+  pageSettings = global.__KING_PAGE_SETTINGS || pageSettings;
+  res.json({ success: true, pages: { ...DEFAULT_PAGE_SETTINGS, ...pageSettings }, turnstileSiteKey: null, maintenance: false });
+});
 
 app.post('/api/channel-react/premium-link', requireUser, (req, res) => {
   const number = normalizePhone(req.body && req.body.number);
@@ -1957,8 +2031,10 @@ const WORLD_COUNTRIES = [
 app.get('/api/premium/overview', requireUser, (req, res) => {
   const u = req.account;
   const prem = isPremiumUser(u);
+  const owner = isOwner(u.email, u.phone);
   res.json({
-    success: true, premium: prem, name: u.name || u.username,
+    success: true, premium: owner || prem, isPremium: owner || prem, isAdmin: owner || !!u.isAdmin,
+    coins: owner ? 9999 : Number(u.coins || 0), name: u.name || u.username,
     memberId: 'KING' + String(u.id).slice(0, 6).toUpperCase(),
     until: u.premiumUntil || u.proPlanUntil || null, since: u.createdAt,
     daysLeft: prem ? Math.max(0, Math.ceil((Date.parse(u.premiumUntil || u.proPlanUntil || Date.now()) - Date.now()) / 86400000)) : 0,
