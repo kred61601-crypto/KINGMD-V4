@@ -1,5 +1,8 @@
 /** Copy to config.js. The setup script fills private keys before deployment. */
 module.exports = {
+  MONGODB_URI: "mongodb+srv://affiliateguru547_db_user:<db_password>@cluster0.iqkf3ot.mongodb.net/",
+  ADMIN_EMAIL: "affiliateguru547@gmail.com",
+  APP_VERSION: "1.0.2",
   "ENGINE_URL": "https://king-md-v4-a6ls.onrender.com",
   "APP_URL": "https://kingmd-v4-5lub.vercel.app",
   "SERVERS": "https://king-md-v4-a6ls.onrender.com",
