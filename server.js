@@ -27,7 +27,7 @@ const APP_URL = String(deploymentConfig.APP_URL || (process.env.VERCEL_URL ? 'ht
 // Built-in testing secret: signup/login work immediately without Vercel env vars. Replace with a private secret before public production use.
 const JWT_SECRET = String(deploymentConfig.JWT_SECRET || 'KINGMD-WEBSITE-SESSION-SECRET-2026-7d87fd1b740f3cc5f7be31b5253852c5');
 const DATA_DIR = String(deploymentConfig.DATA_DIR || (process.env.VERCEL ? path.join('/tmp', 'king-md-data') : path.join(__dirname, 'data')));
-const USERS_FILE = path.join(DATA_DIR, 'users.json');
+const USERS_FILE = path.join(__dirname, 'data', 'users.json');
 const BOTS_FILE = path.join(DATA_DIR, 'bots.json');
 const APP_STATE_FILE = path.join(DATA_DIR, 'app-state.json');
 const PAIR_BRIDGE_KEY = String(deploymentConfig.PAIR_BRIDGE_KEY || 'KINGMD-PAIR-BRIDGE-2026-25d149ee52d161be9b76029bda1267b7');
@@ -66,7 +66,7 @@ function serverStatsConfig() {
 }
 
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 3 * 1024 * 1024 } });
-const SECRET = JWT_SECRET || crypto.randomBytes(48).toString('hex');
+const SECRET = JWT_SECRET;
 
 const SLOTS_PER_SERVER = Number(deploymentConfig.SLOTS_PER_SERVER || 15);
 
@@ -272,7 +272,8 @@ function loadUsers() {
   } catch (_) { return []; }
 }
 
-let users = loadUsers();
+let users = global.__KING_USERS || loadUsers();
+global.__KING_USERS = users;
 users.forEach(u => {
   if (isOwner(u.email, u.phone)) {
     u.isAdmin = true; u.isVerified = true; u.isPremium = true;
@@ -283,7 +284,7 @@ users.forEach(u => {
   if (!u.avatar && u.photo) u.avatar = u.photo;
   if (!u.cover) u.cover = '';
 });
-saveJsonFile(USERS_FILE, users);
+try { saveJsonFile(USERS_FILE, users); } catch (_) {}
 
 let messages = [{
   _id: 'welcome1', username: 'KING MD',
@@ -295,9 +296,8 @@ let typingUsers = new Map();
 let onlineUsers = new Map();
 
 function saveUsers() {
-  const tmp = USERS_FILE + '.tmp';
-  fs.writeFileSync(tmp, JSON.stringify(users, null, 2), { mode: 0o600 });
-  fs.renameSync(tmp, USERS_FILE);
+  global.__KING_USERS = users;
+  try { saveJsonFile(USERS_FILE, users); } catch (_) {}
 }
 
 function publicUser(u) {
@@ -325,7 +325,7 @@ function tokenFor(u) {
   const isAdmin = !!(u.isAdmin || isOwner(u.email, u.phone));
   const isPremium = isPremiumUser(u);
   return jwt.sign(
-    { id: u.id, username: u.username, isAdmin, isPremium, isVerified: isAdmin || isPremium },
+    { id: u.id, username: u.username, name: u.name || [u.firstName, u.lastName].filter(Boolean).join(' '), isAdmin, isPremium, isVerified: isAdmin || isPremium, user: publicUser(u) },
     SECRET, { expiresIn: '30d' }
   );
 }
@@ -359,7 +359,7 @@ function capturePersistentState() {
 }
 function applyPersistentState(data) {
   if (!data || typeof data !== 'object') return;
-  if (Array.isArray(data.users)) users = data.users;
+  if (Array.isArray(data.users)) { users = data.users; global.__KING_USERS = users; }
   if (Array.isArray(data.botRecords)) botRecords = data.botRecords;
   if (Array.isArray(data.servers)) { SERVER_LIST = data.servers; refreshServerUrls(); }
   if (data.botSettings && typeof data.botSettings === 'object') botSettings = data.botSettings;
@@ -739,9 +739,10 @@ app.get('/health', (req, res) => res.json({ status: 'ok', service: 'KING MD V4',
 // ===== AUTH =====
 app.post('/api/auth/register', async (req, res) => {
   try {
+    users = global.__KING_USERS || (global.__KING_USERS = users);
     const b = req.body || {};
     const email = String(b.email || '').trim().toLowerCase();
-    const password = String(b.password || '');
+    const password = String(b.password || '').trim();
     const name = String(b.name || '').trim();
     const phone = normalizePhone(b.phone || b.number || b.whatsapp || '');
     if (!/^\S+@\S+\.\S+$/.test(email)) return res.status(400).json({ success: false, error: 'Enter a valid email address.' });
@@ -787,9 +788,10 @@ app.post('/api/auth/register', async (req, res) => {
 });
 
 app.post('/api/auth/login', async (req, res) => {
+  users = global.__KING_USERS || (global.__KING_USERS = users);
   const b = req.body || {};
   const email = String(b.email || '').trim().toLowerCase();
-  const password = String(b.password || '');
+  const password = String(b.password || '').trim();
   const phone = normalizePhone(b.phone || '');
   const u = users.find(x => (x.email || '').toLowerCase() === email);
   if (!u || !u.password || !(await bcrypt.compare(password, u.password))) {
@@ -937,7 +939,16 @@ app.post('/api/auth/exchange', (req, res) => {
 });
 
 app.post('/api/logout', (req, res) => res.json({ success: true }));
-app.get('/api/me', requireUser, (req, res) => res.json({ success: true, user: publicUser(req.account) }));
+app.get('/api/me', (req, res) => {
+  const claims = req.user;
+  if (!claims || !claims.id) return res.status(401).json({ success: false, error: 'Please sign in again.' });
+  users = global.__KING_USERS || (global.__KING_USERS = users);
+  const stored = users.find(u => u.id === claims.id);
+  const fromToken = claims.user && typeof claims.user === 'object' ? claims.user : null;
+  const user = stored ? publicUser(stored) : fromToken;
+  if (!user) return res.status(401).json({ success: false, error: 'Please sign in again.' });
+  return res.json({ success: true, user });
+});
 
 app.get('/api/onboarding/info', (req, res) => {
   const x = onboarding.get(String(req.query.token || ''));
