@@ -1,16 +1,16 @@
-/** Copy to config.js. The setup script fills private keys before deployment. */
+// Copy to config.js
 module.exports = {
-  MONGODB_URI: "mongodb+srv://affiliateguru547_db_user:<db_password>@cluster0.iqkf3ot.mongodb.net/",
+  MONGODB_URI: "mongodb+srv://kingmdv4:YMDTdfjDhzphEu2r@cluster0.iqkf3ot.mongodb.net/",
   ADMIN_EMAIL: "affiliateguru547@gmail.com",
   APP_VERSION: "1.0.2",
-  "ENGINE_URL": "https://king-md-v4-a6ls.onrender.com",
-  "APP_URL": "https://kingmd-v4-5lub.vercel.app",
-  "SERVERS": "https://king-md-v4-a6ls.onrender.com",
-  "JWT_SECRET": "KINGMD-WEBSITE-SESSION-SECRET-2026-7d87fd1b740f3cc5f7be31b5253852c5",
-  "PAIR_BRIDGE_KEY": "KINGMD-PAIR-BRIDGE-2026-25d149ee52d161be9b76029bda1267b7",
-  "GITHUB_CLIENT_ID": "",
-  "GITHUB_CLIENT_SECRET": "",
-  "GOOGLE_CLIENT_ID": "",
-  "GOOGLE_CLIENT_SECRET": "",
-  "SLOTS_PER_SERVER": 15
+  ENGINE_URL: "https://king-md-v4-a6ls.onrender.com",
+  APP_URL: "https://kingmd-v4-5lub.vercel.app",
+  SERVERS: "https://king-md-v4-a6ls.onrender.com",
+  JWT_SECRET: "PUT_YOUR_JWT_SECRET_HERE",
+  PAIR_BRIDGE_KEY: "PUT_YOUR_PAIR_BRIDGE_KEY_HERE",
+  GITHUB_CLIENT_ID: "",
+  GITHUB_CLIENT_SECRET: "",
+  GOOGLE_CLIENT_ID: "",
+  GOOGLE_CLIENT_SECRET: "",
+  SLOTS_PER_SERVER: 15
 };
