@@ -4,7 +4,7 @@ module.exports = {
   "APP_URL": "https://kingmd-v5.vercel.app",
   "SERVERS": "https://king-md-v4-a6ls.onrender.com",
   "JWT_SECRET": "",
-  "PAIR_BRIDGE_KEY": "",
+  "PAIR_BRIDGE_KEY": "1AZ8VQYoV-MwEbNJRViAXz8UrZ2r_uEiVP2ec_JFfqdoYoH2Z5_vTm0UXPk8AHsr",
   "GITHUB_CLIENT_ID": "",
   "GITHUB_CLIENT_SECRET": "",
   "GOOGLE_CLIENT_ID": "",

@@ -10,7 +10,10 @@ const bcrypt = require('bcryptjs');
 const multer = require('multer');
 
 let deploymentConfig = {};
-try { deploymentConfig = require('./config'); } catch (_) {}
+try { deploymentConfig = require('./config'); } catch (_) {
+  // The bundled example config is the no-dashboard-setup testing configuration.
+  try { deploymentConfig = require('./config.example'); } catch (_) {}
+}
 
 const app = express();
 app.set('trust proxy', 1);
@@ -20,16 +23,17 @@ app.use(express.urlencoded({ extended: true }));
 app.use(express.static(path.join(__dirname, 'public')));
 
 const PORT = process.env.PORT || 10000;
-const APP_URL = String(deploymentConfig.APP_URL || process.env.APP_URL || (process.env.VERCEL_URL ? 'https://' + process.env.VERCEL_URL : '')).replace(/\/+$/, '');
-const JWT_SECRET = String(deploymentConfig.JWT_SECRET || process.env.JWT_SECRET || (process.env.VERCEL ? '' : 'local-development-only-change-this-secret'));
+const APP_URL = String(deploymentConfig.APP_URL || (process.env.VERCEL_URL ? 'https://' + process.env.VERCEL_URL : '')).replace(/\/+$/, '');
+// Built-in testing secret: signup/login work immediately without Vercel env vars. Replace with a private secret before public production use.
+const JWT_SECRET = String(deploymentConfig.JWT_SECRET || 'KING-MD-V4-TEST-ONLY-SECRET-CHANGE-BEFORE-PRODUCTION-2026');
 const DATA_DIR = String(deploymentConfig.DATA_DIR || (process.env.VERCEL ? path.join('/tmp', 'king-md-data') : path.join(__dirname, 'data')));
 const USERS_FILE = path.join(DATA_DIR, 'users.json');
 const BOTS_FILE = path.join(DATA_DIR, 'bots.json');
 const APP_STATE_FILE = path.join(DATA_DIR, 'app-state.json');
-const PAIR_BRIDGE_KEY = String(deploymentConfig.PAIR_BRIDGE_KEY || process.env.PAIR_BRIDGE_KEY || (process.env.VERCEL ? '' : 'local-development-pair-bridge-key'));
+const PAIR_BRIDGE_KEY = String(deploymentConfig.PAIR_BRIDGE_KEY || 'KING-MD-V4-TEST-PAIR-BRIDGE-KEY');
 fs.mkdirSync(DATA_DIR, { recursive: true });
 const SERVERS_FILE = path.join(DATA_DIR, 'servers.json');
-const DEFAULT_ENGINE_URLS = (deploymentConfig.SERVERS || process.env.SERVERS || deploymentConfig.ENGINE_URLS || process.env.ENGINE_URLS || deploymentConfig.ENGINE_URL || process.env.ENGINE_URL || '')
+const DEFAULT_ENGINE_URLS = (deploymentConfig.SERVERS || deploymentConfig.ENGINE_URLS || deploymentConfig.ENGINE_URL || '')
   .split(',').map(s => s.trim().replace(/\/+$/, '')).filter(Boolean);
 let SERVER_LIST = loadJsonFile(SERVERS_FILE, null);
 if (!Array.isArray(SERVER_LIST) || !SERVER_LIST.length) {
@@ -419,8 +423,6 @@ function persistPersistentState() {
 }
 app.use(async (req, res, next) => {
   if (!process.env.VERCEL) return next();
-  if (!JWT_SECRET && (req.path === '/api/health' || req.path === '/health')) return next();
-  if (!JWT_SECRET) return res.status(503).json({ success: false, error: 'JWT_SECRET is missing from panel/config.js. Run the setup script.' });
   try { await loadPersistentState(); }
   catch (error) {
     if (!stateStoreWarningLogged) { console.error('KING MD file storage error:', error && error.code || 'file unavailable'); stateStoreWarningLogged = true; }
@@ -760,8 +762,8 @@ app.post('/request-pairing', async (req, res) => {
 });
 
 // ===== HEALTH =====
-app.get('/api/health', (req, res) => res.json({ status: 'ok', service: 'KING MD V4', deployment: process.env.VERCEL ? 'vercel' : 'node', authConfigured: Boolean(JWT_SECRET), engineConfigured: ENGINE_URLS.length > 0, bridgeKeyConfigured: Boolean(PAIR_BRIDGE_KEY), engineCount: ENGINE_URLS.length }));
-app.get('/health', (req, res) => res.json({ status: 'ok', service: 'KING MD V4', authConfigured: Boolean(JWT_SECRET), engineConfigured: ENGINE_URLS.length > 0, bridgeKeyConfigured: Boolean(PAIR_BRIDGE_KEY), engineCount: ENGINE_URLS.length }));
+app.get('/api/health', (req, res) => res.json({ status: 'ok', service: 'KING MD V4', deployment: process.env.VERCEL ? 'vercel' : 'node', engineConfigured: ENGINE_URLS.length > 0, bridgeKeyConfigured: Boolean(PAIR_BRIDGE_KEY), engineCount: ENGINE_URLS.length }));
+app.get('/health', (req, res) => res.json({ status: 'ok', service: 'KING MD V4', engineConfigured: ENGINE_URLS.length > 0, bridgeKeyConfigured: Boolean(PAIR_BRIDGE_KEY), engineCount: ENGINE_URLS.length }));
 
 // ===== AUTH =====
 app.post('/api/auth/register', async (req, res) => {
@@ -1264,11 +1266,15 @@ app.get('/api/avatar/:user', (req, res) => {
 });
 
 app.post('/api/ai/chat', (req, res) => {
-  const q = String((req.body || {}).message || (req.body || {}).prompt || '').toLowerCase();
-  let reply = 'I am KING MD V4 AI. Ask me how to pair your bot, deploy it, or fix an error!';
-  if (q.includes('pair') || q.includes('link')) reply = 'To pair: Go to Deploy a Bot > Enter WhatsApp number > Get Pairing Code > WhatsApp > Linked Devices > Link with code.';
-  else if (q.includes('deploy')) reply = 'To deploy: Go to Deploy a Bot, choose plan, enter number, tap Deploy.';
-  else if (q.includes('hello') || q.includes('hi')) reply = 'Hello King! 👑 Welcome to KING MD V4. How can I help?';
+  const raw = String((req.body || {}).message || (req.body || {}).prompt || '').trim();
+  const q = raw.toLowerCase();
+  let reply = raw ? 'I received your message: “' + raw.slice(0, 240) + '”. I can help with KING MD V4 accounts, bot pairing, deployment, bot status and app settings. Tell me which part you want help with.' : 'Hi! I am KING MD V4 AI. What would you like help with?';
+  if (/\b(hi|hello|hey)\b/.test(q)) reply = 'Hello! 👑 Welcome to KING MD V4. What can I help you with?';
+  else if (q.includes('pair') || q.includes('link')) reply = 'To pair your bot: open Deploy Bots, enter your WhatsApp number with country code, request a pairing code, then open WhatsApp → Linked Devices → Link with phone number and enter the code.';
+  else if (q.includes('deploy')) reply = 'To deploy your bot, open Deploy Bots, choose Pair code, enter your WhatsApp number with country code, then request the code. Keep the app open while the engine responds.';
+  else if (q.includes('password') || q.includes('sign in') || q.includes('login') || q.includes('account')) reply = 'Create an account with your name, a valid email address and a password of at least 8 characters. To return later, use the same email and password on Sign In.';
+  else if (q.includes('offline') || q.includes('not working') || q.includes('down')) reply = 'Check that your phone has internet, open Bot Settings and check the bot connection. If it is still offline, request a fresh pairing code and reconnect WhatsApp.';
+  else if (q.includes('thank')) reply = 'You’re welcome! 👑 I’m here whenever you need help.';
   res.json({ success: true, reply, response: reply });
 });
 

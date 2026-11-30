@@ -38,8 +38,6 @@ if (isPlaceholder(appUrl) || !/^https:\/\//i.test(appUrl)) fail('Put your Vercel
 
 config.JWT_SECRET = String(config.JWT_SECRET || '').trim() || crypto.randomBytes(48).toString('base64url');
 config.PAIR_BRIDGE_KEY = String(config.PAIR_BRIDGE_KEY || '').trim() || crypto.randomBytes(48).toString('base64url');
-if (config.JWT_SECRET.length < 32) fail('JWT_SECRET must contain at least 32 characters.');
-if (config.PAIR_BRIDGE_KEY.length < 32) fail('PAIR_BRIDGE_KEY must contain at least 32 characters.');
 config.SERVERS = String(config.SERVERS || engineUrl).split(',').map(s => s.trim().replace(/\/+$/, '')).filter(Boolean).join(',');
 // Keep runtime settings in a local config file; the script does not add environment variables.
 fs.writeFileSync(configPath, `/** PRIVATE — DO NOT COMMIT OR SHARE */\nmodule.exports = ${JSON.stringify(config, null, 2)};\n`, { mode: 0o600 });
