@@ -2115,26 +2115,6 @@ body[data-theme=light] .eh-track{background:#e6e8f2;border-color:#d4d6e5;box-sha
 .eh-load .c{width:46%;height:46%}
 /* small loader used inside a page / card while its data comes in */
 .eh-inline{display:flex;flex-direction:column;align-items:center;gap:.6rem;padding:1.4rem 0;color:var(--t2);font-size:.8rem}
-
-/* Exact KING MD V4 app.html splash screen */
-:root{--sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px);--ease:cubic-bezier(.2,.8,.2,1);--spring:cubic-bezier(.3,1.5,.5,1)}
-#splash{position:fixed;inset:0;z-index:200;background:#030303;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden}
-#splash.out{opacity:0;visibility:hidden;transition:opacity .5s ease .08s,visibility 0s linear .6s}
-.sp-glow{position:absolute;left:50%;top:50%;width:420px;height:420px;margin:-210px 0 0 -210px;border-radius:50%;background:radial-gradient(circle,rgba(40,110,255,.34),rgba(120,60,255,.14) 45%,transparent 70%);animation:breathe 2.6s ease-in-out infinite}
-.sp-logo{position:relative;width:150px;height:150px;display:flex;align-items:center;justify-content:center;animation:pop .9s var(--spring) both}
-#splash.out .sp-logo{transform:scale(1.35);opacity:0;transition:transform .55s var(--ease),opacity .4s ease}
-.sp-logo img{width:112px;height:112px;border-radius:50%;box-shadow:0 0 50px rgba(40,110,255,.45)}
-.sp-ring{position:absolute;inset:0;width:100%;height:100%;animation:spin 1.25s linear infinite}
-.sp-ring.b{inset:9px;width:calc(100% - 18px);height:calc(100% - 18px);animation-duration:2.1s;animation-direction:reverse;opacity:.55}
-.sp-name{position:relative;margin-top:30px;font-size:21px;font-weight:800;letter-spacing:.42em;text-indent:.42em;animation:fadeUp .7s var(--ease) .35s both}
-.sp-sub{position:relative;margin-top:6px;font-size:12px;font-weight:700;letter-spacing:.3em;text-indent:.3em;color:var(--t2);animation:fadeUp .7s var(--ease) .5s both}
-.sp-dots{position:absolute;bottom:calc(var(--sab) + 54px);display:flex;gap:7px}
-.sp-dots i{width:7px;height:7px;border-radius:50%;background:var(--p);opacity:.35;animation:dot 1s ease-in-out infinite}
-.sp-dots i:nth-child(2){animation-delay:.15s}.sp-dots i:nth-child(3){animation-delay:.3s}
-@keyframes pop{0%{opacity:0;transform:scale(.55)}60%{opacity:1;transform:scale(1.07)}100%{opacity:1;transform:scale(1)}}
-@keyframes breathe{0%,100%{transform:scale(.9);opacity:.75}50%{transform:scale(1.12);opacity:1}}
-@keyframes fadeUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
-@keyframes dot{0%,100%{transform:translateY(0);opacity:.35}50%{transform:translateY(-7px);opacity:1}}
 </style>
 
 <style id="king-md-qr-linking-styles">
@@ -2156,19 +2136,6 @@ body[data-theme=light] .eh-track{background:#e6e8f2;border-color:#d4d6e5;box-sha
 #pairQRImage{object-fit:contain}
 </style></head>
 <body>
-<!-- splash (shown once each time the app is opened) -->
-<div id="splash" aria-hidden="true">
-  <div class="sp-glow"></div>
-  <div class="sp-logo">
-    <svg class="sp-ring" viewBox="0 0 100 100"><defs><linearGradient id="rg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3b82f6" stop-opacity="0"/><stop offset=".6" stop-color="#3b82f6"/><stop offset="1" stop-color="#ff2e93"/></linearGradient></defs><circle cx="50" cy="50" r="47" fill="none" stroke="url(#rg)" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="190 106"/></svg>
-    <svg class="sp-ring b" viewBox="0 0 100 100"><circle cx="50" cy="50" r="47" fill="none" stroke="#6d8dff" stroke-width="1.2" stroke-linecap="round" stroke-dasharray="60 236"/></svg>
-    <img src="/assets/logo.png" alt="" width="112" height="112">
-  </div>
-  <div class="sp-name">KING MD</div>
-  <div class="sp-sub">V4</div>
-  <div class="sp-dots"><i></i><i></i><i></i></div>
-</div>
-
 <div class="bg-wrap" id="bgWrap"></div>
 
 <div class="sub-banner" id="subBanner"><i class="fas fa-exclamation-triangle"></i> <span id="subBannerTxt"></span></div>
@@ -2418,7 +2385,7 @@ body[data-theme=light] .eh-track{background:#e6e8f2;border-color:#d4d6e5;box-sha
             <div class="accent-swatch prem-swatch" id="goldSwatch" data-color="gold" style="background:linear-gradient(135deg,#b8860b,#ffe27a 50%,#f0b429)" onclick="A.pickAccentColor('gold')" title="Gold — Premium only"><i class="fas fa-check" style="color:#2a1c00"></i><span class="ps-tw a"></span><span class="ps-tw b"></span></div>
           </div>
         </div>
-        <div class="page-toggle-row" style="margin-top:1rem"><div><strong style="font-size:.85rem">Account notifications</strong><div style="font-size:.74rem;color:var(--t2)">Turn account notifications on or off</div></div><label class="mbsw"><input type="checkbox" id="profileNotifEnabledToggle" checked onchange="A.setNotifEnabled(this.checked)"><span class="mbslider"></span></label></div><div class="page-toggle-row" style="margin-top:1rem"><div><strong style="font-size:.85rem">Hide who I'm following</strong><div style="font-size:.74rem;color:var(--t2)">When on, other users can't see your Following list</div></div><label class="mbsw"><input type="checkbox" id="hideFollowingToggle" onchange="A.saveHideFollowing(this.checked)"><span class="mbslider"></span></label></div>
+        <div class="page-toggle-row" style="margin-top:1rem"><div><strong style="font-size:.85rem">Hide who I'm following</strong><div style="font-size:.74rem;color:var(--t2)">When on, other users can't see your Following list</div></div><label class="mbsw"><input type="checkbox" id="hideFollowingToggle" onchange="A.saveHideFollowing(this.checked)"><span class="mbslider"></span></label></div>
         <div class="page-toggle-row" style="margin-top:.6rem"><div><strong style="font-size:.85rem">Hide my last active status</strong><div style="font-size:.74rem;color:var(--t2)">When on, other users can't see when you were last online</div></div><label class="mbsw"><input type="checkbox" id="hideLastActiveToggle" onchange="A.saveHideLastActive(this.checked)"><span class="mbslider"></span></label></div>
 
         <div class="page-toggle-row" style="margin-top:1.2rem;border-color:rgba(255,69,102,.3)">
@@ -2607,7 +2574,7 @@ body[data-theme=light] .eh-track{background:#e6e8f2;border-color:#d4d6e5;box-sha
 <div class="page" id="page-search"><div class="wrap" style="max-width:580px"><div class="card"><div class="ctitle"><i class="fas fa-search"></i> Find Users</div><input type="text" id="searchIn" class="fi" placeholder="Search by username..." oninput="A.searchUsers(this.value)"><div id="searchRes" style="margin-top:.9rem"><div class="empty"><i class="fas fa-search"></i><p>Type to search</p></div></div></div></div></div>
 
 <!-- NOTIFICATIONS -->
-<div class="page" id="page-notifs"><div class="wrap" style="max-width:600px"><div class="card"><div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1rem"><div class="ctitle" style="margin:0"><i class="fas fa-bell"></i> Notifications</div></div><div class="page-toggle-row" style="margin-bottom:.8rem"><div><strong style="font-size:.85rem">Notifications</strong><div style="font-size:.74rem;color:var(--t2)">Allow account notifications on this account</div></div><label class="mbsw"><input type="checkbox" id="notifEnabledToggle" checked onchange="A.setNotifEnabled(this.checked)"><span class="mbslider"></span></label></div><div id="pushCard"></div><div id="notifList"><div class="empty"><i class="fas fa-bell-slash"></i><p>No notifications yet</p></div></div></div></div></div>
+<div class="page" id="page-notifs"><div class="wrap" style="max-width:600px"><div class="card"><div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1rem"><div class="ctitle" style="margin:0"><i class="fas fa-bell"></i> Notifications</div></div><div id="pushCard"></div><div id="notifList"><div class="empty"><i class="fas fa-bell-slash"></i><p>No notifications yet</p></div></div></div></div></div>
 
 <!-- ADMIN -->
 <div class="page" id="page-admin"><div class="wrap">
@@ -2621,7 +2588,7 @@ body[data-theme=light] .eh-track{background:#e6e8f2;border-color:#d4d6e5;box-sha
     </div>
     <div class="admin-nav-wrap">
       <div class="admin-topbar">
-        <div class="admin-current"><i class="fas fa-heartbeat" id="admCurIcon"></i> <span id="admCurLabel">Monitoring</span><small id="appVersionAdmin" style="margin-left:auto;color:var(--t2);font-size:.68rem">Loading version…</small></div>
+        <div class="admin-current"><i class="fas fa-heartbeat" id="admCurIcon"></i> <span id="admCurLabel">Monitoring</span></div>
         <button class="admin-ham" id="admHamBtn" onclick="A.toggleAdminMenu()" aria-label="Admin sections"><span></span><span></span><span></span></button>
       </div>
       <div class="admin-drawer-overlay" id="adminDrawerOverlay" onclick="A.toggleAdminMenu(false)"></div>
@@ -2664,12 +2631,64 @@ body[data-theme=light] .eh-track{background:#e6e8f2;border-color:#d4d6e5;box-sha
 
       <div id="adm-sec-dbs" style="display:none">
         <div class="card" style="margin-bottom:.9rem">
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:.5rem;flex-wrap:wrap;margin-bottom:.6rem">
-            <div class="ctitle" style="margin:0"><i class="fas fa-layer-group"></i> Database records</div>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:.5rem;flex-wrap:wrap;margin-bottom:.3rem">
+            <div class="ctitle" style="margin:0"><i class="fas fa-layer-group"></i> All databases</div>
             <button class="btn bp" style="padding:.4rem .8rem;font-size:.78rem" onclick="A.adminLoadDbAll()"><i class="fas fa-sync"></i> Refresh</button>
           </div>
-          <div style="font-size:.76rem;color:var(--t2);line-height:1.45;margin-bottom:.8rem">Live record counts stored by the KING MD V4 website.</div>
+          <div style="font-size:.76rem;color:var(--t2);line-height:1.45;margin-bottom:.8rem">Every database in one place. New bots are saved in the first sessions database that is under the limit, and move on to the next one by themselves when it fills up. To add one, put its link on the site as the next <code>SESSIONS_MONGODB_URI_N</code> and redeploy — it appears here by itself.</div>
           <div id="dbsAllBody"><div class="empty"><div class="sp" style="margin:0 auto"></div></div></div>
+        </div>
+        <div class="card" data-mc="Spread servers across databases|fa-diagram-project|Give every server one home database" style="margin-bottom:.9rem">
+          <div class="ctitle"><i class="fas fa-diagram-project"></i> Spread servers across databases</div>
+          <div style="font-size:.76rem;color:var(--t2);line-height:1.5;margin-bottom:.8rem">Every server gets <b>one home database</b> and keeps all its bots there, so a database is only connected to by its own servers (far fewer connections). New servers pick the database with the fewest servers by themselves — also after you clear the fleet and create new ones. Press Check to see the spread, then move the bots that are in the wrong place.</div>
+          <div style="display:flex;gap:.5rem;align-items:center;flex-wrap:wrap">
+            <button class="btn bs" style="padding:.45rem .8rem;font-size:.78rem" onclick="A.adminHomePlan()"><i class="fas fa-magnifying-glass"></i> Check</button>
+            <input type="number" id="hmCount" class="fi" value="150" min="1" max="2000" style="max-width:100px">
+            <span style="font-size:.78rem;color:var(--t2)">bots at a time</span>
+          </div>
+          <div id="hmPlan" style="margin-top:.6rem"></div>
+          <div style="display:flex;gap:.5rem;margin-top:.7rem;flex-wrap:wrap">
+            <button class="btn bp" onclick="A.adminHomeMove()"><i class="fas fa-diagram-project"></i> Move bots to their server's database</button>
+            <button class="btn bs" onclick="A.adminMoveFinish()"><i class="fas fa-broom"></i> Clean up old copies</button>
+          </div>
+          <div id="hmStatus" style="margin-top:.7rem;font-size:.8rem"></div>
+        </div>
+        <div class="card" data-mc="Move bots to another database|fa-truck-moving|Free space in a crowded database" style="margin-bottom:.9rem">
+          <div class="ctitle"><i class="fas fa-right-left"></i> Move bots to another database</div>
+          <div style="font-size:.76rem;color:var(--t2);line-height:1.5;margin-bottom:.8rem">Frees space in a crowded sessions database by moving running bots' backups to another one. Only bots on <b>updated</b> servers move (an older server would just keep saving in the old place). The bot switches within ~5 minutes; the old copy is deleted only after the bot has really saved in the new database, so nobody is left without a backup.</div>
+          <div style="display:flex;gap:.5rem;align-items:center;flex-wrap:wrap">
+            <select id="mvFrom" class="fi" style="flex:1;min-width:130px"></select>
+            <i class="fas fa-arrow-right" style="color:var(--t2)"></i>
+            <select id="mvTo" class="fi" style="flex:1;min-width:130px"></select>
+          </div>
+          <div style="display:flex;gap:.5rem;margin-top:.5rem;align-items:center">
+            <input type="number" id="mvCount" class="fi" value="150" min="1" max="2000" style="max-width:110px">
+            <span style="font-size:.78rem;color:var(--t2);flex:1">bots</span>
+            <button class="btn bs" style="padding:.45rem .8rem;font-size:.78rem" onclick="A.adminMovePlan()"><i class="fas fa-magnifying-glass"></i> Check</button>
+          </div>
+          <div id="mvPlan" style="margin-top:.6rem"></div>
+          <div style="display:flex;gap:.5rem;margin-top:.7rem;flex-wrap:wrap">
+            <button class="btn bp" id="mvGo" onclick="A.adminMoveStart()"><i class="fas fa-right-left"></i> Move bots</button>
+            <button class="btn bs" onclick="A.adminMoveFinish()"><i class="fas fa-broom"></i> Clean up old copies</button>
+          </div>
+          <div id="mvStatus" style="margin-top:.7rem;font-size:.8rem"></div>
+        </div>
+        <div class="card" data-mc="Reset databases|fa-eraser|Wipe chosen databases (careful)|er" id="dbResetCard" style="margin-bottom:.9rem;border:1px solid var(--er,#ef4444)">
+          <div class="ctitle" style="color:var(--er,#ef4444)"><i class="fas fa-eraser"></i> Reset databases</div>
+          <div style="font-size:.76rem;color:var(--t2);line-height:1.5;margin-bottom:.7rem">Tick the databases to reset. For each one it deletes the servers that belong to it (from Heroku too, if they are still there), empties every bot backup and saved file in it, and removes the site's records of those bots — so the database is free for new servers. The <b>Main database</b> only loses its bots' data, never accounts, payments or chat. It runs in the background and you can cancel it at any time.</div>
+          <div id="dbResetList"><div class="empty"><div class="sp" style="margin:0 auto"></div></div></div>
+          <div style="display:flex;gap:.5rem;flex-wrap:wrap;margin-top:.6rem">
+            <button class="btn bdr" id="dbResetBtn" onclick="A.adminResetDbs()" disabled><i class="fas fa-eraser"></i> Reset selected (<span id="dbResetN">0</span>)</button>
+            <button class="btn bs" style="padding:.4rem .8rem;font-size:.78rem" onclick="A._dbResetAll()">Select all sessions databases</button>
+            <button class="btn bs" id="dbResetStop" style="display:none;padding:.4rem .8rem;font-size:.78rem;border-color:var(--er,#ef4444);color:var(--er,#ef4444)" onclick="A.adminResetCancel()"><i class="fas fa-ban"></i> Cancel reset</button>
+          </div>
+          <div id="dbResetStatus" style="margin-top:.7rem;font-size:.8rem;line-height:1.5"></div>
+          <div style="border-top:1px solid var(--bd);margin-top:.9rem;padding-top:.8rem">
+            <div style="font-weight:800;margin-bottom:.3rem"><i class="fas fa-skull-crossbones"></i> Dead servers</div>
+            <div style="font-size:.76rem;color:var(--t2);line-height:1.5;margin-bottom:.6rem">When a Heroku account expires, its servers vanish but their bots' backups stay in the databases. This finds servers whose Heroku app is gone (or whose account can no longer be used and which no longer answer) and clears them out of every database, so the space can be used again.</div>
+            <button class="btn bs" onclick="A.adminDeadScan()"><i class="fas fa-magnifying-glass"></i> Find dead servers</button>
+            <div id="deadBox" style="margin-top:.6rem;font-size:.8rem;line-height:1.5"></div>
+          </div>
         </div>
       </div>
 
@@ -2751,7 +2770,7 @@ body[data-theme=light] .eh-track{background:#e6e8f2;border-color:#d4d6e5;box-sha
       </div>
 
       <div id="adm-sec-codes" style="display:none">
-        <div class="card"><div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1rem;flex-wrap:wrap;gap:.5rem"><div class="ctitle" style="margin:0"><i class="fas fa-ticket-alt"></i> Redeem Codes</div><button class="btn bp" onclick="A.openM('createCode')"><i class="fas fa-plus"></i> Create Code</button></div><div id="codesList"><div class="empty"><i class="fas fa-ticket-alt"></i><p>Loading codes...</p></div></div></div><div class="card" style="margin-top:1rem"><div class="ctitle"><i class="fas fa-list-check"></i> Create a Task</div><div style="display:flex;gap:.5rem;flex-wrap:wrap"><input id="adminTaskTitle" class="fi" placeholder="Task title" style="flex:1;min-width:150px"><input id="adminTaskReward" class="fi" type="number" min="0" placeholder="Reward coins" style="width:125px"><button class="btn bp" onclick="A.adminCreateTask()">Create Task</button></div></div>
+        <div class="card"><div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1rem;flex-wrap:wrap;gap:.5rem"><div class="ctitle" style="margin:0"><i class="fas fa-ticket-alt"></i> Redeem Codes</div><button class="btn bp" onclick="A.openM('createCode')"><i class="fas fa-plus"></i> Create Code</button></div><div id="codesList"><div class="empty"><i class="fas fa-ticket-alt"></i><p>Loading codes...</p></div></div></div>
       </div>
 
       <div id="adm-sec-notifs" style="display:none">
@@ -3092,7 +3111,7 @@ body[data-theme=light] .eh-track{background:#e6e8f2;border-color:#d4d6e5;box-sha
 <canvas id="rwConfetti" style="display:none"></canvas>
 
 <div class="page" id="page-changelog"><div class="wrap" style="max-width:640px">
-  <div class="clx-hero"><div class="clx-hi"><i class="fas fa-clock-rotate-left"></i></div><div><h1>Change Log</h1><p>Every update to the site and the bots, newest first. Tap a command to copy it.</p><small id="appVersionChangelog" style="color:var(--t2)">Loading version…</small></div></div>
+  <div class="clx-hero"><div class="clx-hi"><i class="fas fa-clock-rotate-left"></i></div><div><h1>Change Log</h1><p>Every update to the site and the bots, newest first. Tap a command to copy it.</p></div></div>
   <div class="clx-filter" id="clxFilter"><button class="on" data-k="all" onclick="A.clFilter('all')">All</button><button data-k="bot" onclick="A.clFilter('bot')"><i class="fas fa-robot"></i> Bot</button><button data-k="site" onclick="A.clFilter('site')"><i class="fas fa-globe"></i> Site</button></div>
   <div id="changelogList" class="clx-list"></div>
 </div></div>
@@ -3388,7 +3407,7 @@ body[data-theme=light] .eh-track{background:#e6e8f2;border-color:#d4d6e5;box-sha
       </div>
     </div>
     <div class="sf-bottom">
-      <span>© 2024–2026 <strong>KING MD V4</strong> · <span id="appVersionFooter">Loading…</span> · Built by KING MD · All rights reserved</span>
+      <span>© 2024–2026 <strong>KING MD V4</strong> · Built by KING MD · All rights reserved</span>
     </div>
   </footer>
 
@@ -3886,7 +3905,7 @@ const A = {
 
     gate.style.display = 'none';
     content.style.display = '';
-    fetch('/api/tasks/visited', { method: 'POST', headers: { 'Authorization': 'Bearer ' + this.token } }).catch(() => {});
+    fetch('/api/tasks/visited', { method: 'POST', headers: { 'x-auth-token': this.token } }).catch(() => {});
     this.user.hasVisitedTasksPage = true;
     this._updateMenu();
     this._tasksInstant();                      // drawn at once from the saved copy...
@@ -3907,23 +3926,30 @@ const A = {
   // V7: Tasks — one-time follow-channel tasks + a recurring daily task
   async loadTasks() {
     try {
-      const res = await fetch('/api/tasks', { headers: { 'Authorization': 'Bearer ' + this.token } });
+      const res = await fetch('/api/tasks', { headers: { 'x-auth-token': this.token } });
       const data = await res.json();
-      if (!data.success) throw new Error(data.error || 'Could not load tasks');
-      this._tasksData = data;
-      if (Array.isArray(data.tasks) && data.tasks.length === 0 && (!data.oneTime || data.oneTime.length === 0)) { const list = document.getElementById('oneTimeTasksList'); if (list) list.innerHTML = '<div class="empty"><p>No tasks yet</p></div>'; const daily = document.getElementById('dailyTaskCard'); if (daily) daily.innerHTML = '<div class="empty"><p>No tasks yet</p></div>'; }
+      if (!res.ok || !data.success) throw new Error(data.error || 'Could not load tasks');
+      this._tasksData = { ...data, oneTime: Array.isArray(data.oneTime) ? data.oneTime : [] };
       try { localStorage.setItem(this._tasksKey(), JSON.stringify(data)); } catch (_) {}
       this._renderOneTimeTasks();
       this._renderDailyTask();
       this._renderAdCoin();
-    } catch {}
+    } catch (e) {
+      const list = document.getElementById('oneTimeTasksList');
+      if (list) list.innerHTML = '<div class="empty"><p>Tasks are temporarily unavailable. Try again shortly.</p></div>';
+      const daily = document.getElementById('dailyTaskCard');
+      if (daily && !this._tasksData) daily.innerHTML = '<div class="empty"><p>Daily task is temporarily unavailable.</p></div>';
+    }
   },
 
   _renderOneTimeTasks() {
     const list = document.getElementById('oneTimeTasksList');
     if (!list || !this._tasksData) return;
-    const tasks = [...(this._tasksData.oneTime || [])].sort((a, b) => (a.completed === b.completed) ? 0 : a.completed ? 1 : -1);
-    if (!tasks.length) { list.innerHTML = '<div class="empty"><p>No tasks yet</p></div>'; return; }
+    const tasks = [...this._tasksData.oneTime].sort((a, b) => (a.completed === b.completed) ? 0 : a.completed ? 1 : -1);
+    if (!tasks.length) {
+      list.innerHTML = `<div class="empty"><i class="fas fa-list-check"></i><p>No tasks yet. Check back soon.</p></div>`;
+      return;
+    }
     if (tasks.every(t => t.completed)) {
       list.innerHTML = `<div class="empty"><i class="fas fa-check-circle" style="color:var(--ok)"></i><p>All tasks completed! Spin the Daily Spin every day for more.</p></div>`;
       return;
@@ -3950,13 +3976,13 @@ const A = {
 
   async openSocial(id, url) {
     window.open(url, '_blank');
-    try { await fetch('/api/tasks/social', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + this.token }, body: JSON.stringify({ id }) }); } catch (_) {}
+    try { await fetch('/api/tasks/social', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-auth-token': this.token }, body: JSON.stringify({ id }) }); } catch (_) {}
     this.loadTasks();
   },
 
   async doOneTimeTask(id) {
     try {
-      const res = await fetch('/api/tasks/complete', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + this.token }, body: JSON.stringify({ taskId: id }) });
+      const res = await fetch('/api/tasks/complete', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-auth-token': this.token }, body: JSON.stringify({ taskId: id }) });
       const data = await res.json();
       if (data.success) { this.toast(`+${data.reward} coin${data.reward > 1 ? 's' : ''} earned!`, 'ok'); await this._refreshUser(); this.loadTasks(); }
       else this.toast(data.error || 'Failed', 'er');
@@ -3999,7 +4025,7 @@ const A = {
     if (!a || !a.on) return;
     const w = window.open(a.link, '_blank');   // opened straight from the tap, so the browser allows it
     try {
-      const d = await (await fetch('/api/adcoin/start', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + this.token }, body: '{}' })).json();
+      const d = await (await fetch('/api/adcoin/start', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-auth-token': this.token }, body: '{}' })).json();
       if (!d.success) { this.toast(d.error || 'Failed', 'er'); if (w && d.done) try { w.close(); } catch (_) {} this.loadTasks(); return; }
       this._adOpen = { token: d.token, at: Date.now() };
       this._renderAdCoin();
@@ -4010,7 +4036,7 @@ const A = {
     if (!open) return;
     const b = document.getElementById('adcClaim'); if (b) { b.disabled = true; b.innerHTML = '<span class="eh-btn-spin"></span>'; }
     try {
-      const d = await (await fetch('/api/adcoin/finish', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + this.token }, body: JSON.stringify({ token: open.token }) })).json();
+      const d = await (await fetch('/api/adcoin/finish', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-auth-token': this.token }, body: JSON.stringify({ token: open.token }) })).json();
       if (d.success) {
         this._adOpen = null;
         if (this._tasksData) this._tasksData.adcoin = d.adcoin;
@@ -4122,7 +4148,7 @@ const A = {
     const sp = this._tasksData && this._tasksData.spin; if (!sp) return;
     const w = window.open(sp.adLink || '', '_blank');
     try {
-      const d = await (await fetch('/api/spin/ad/start', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + this.token }, body: '{}' })).json();
+      const d = await (await fetch('/api/spin/ad/start', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-auth-token': this.token }, body: '{}' })).json();
       if (!d.success) { this.toast(d.error || 'Failed', 'er'); return; }
       if (d.noAd) { sp.needAd = false; this.openSpin(); return; }
       this._spinAd = { token: d.token, at: Date.now() }; this._spinAdPaint();
@@ -4131,7 +4157,7 @@ const A = {
   async spinAdClaim() {
     const sp = this._tasksData && this._tasksData.spin, c = document.getElementById('spClaim'); if (!sp || !this._spinAd) return; if (c) c.disabled = true;
     try {
-      const d = await (await fetch('/api/spin/ad/finish', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + this.token }, body: JSON.stringify({ token: this._spinAd.token }) })).json();
+      const d = await (await fetch('/api/spin/ad/finish', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-auth-token': this.token }, body: JSON.stringify({ token: this._spinAd.token }) })).json();
       if (!d.success) { this.toast(d.error || 'Failed', 'er'); if (!d.wait) { this._spinAd = null; this._spinAdPaint(); } else if (c) c.disabled = false; return; }
       sp.needAd = false; this._spinAd = null; this.toast('Daily spin unlocked 🎉', 'ok'); this.openSpin();
     } catch (_) { this.toast('No connection: try again', 'er'); if (c) c.disabled = false; }
@@ -4157,7 +4183,7 @@ const A = {
     const seg = Math.floor((((360 - cur) % 360) / step)) % n;
     b.disabled = true; b.innerHTML = '<i class="fas fa-circle-notch fa-spin"></i>';
     let d;
-    try { d = await (await fetch('/api/spin', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + this.token }, body: JSON.stringify({ segment: seg }) })).json(); }
+    try { d = await (await fetch('/api/spin', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-auth-token': this.token }, body: JSON.stringify({ segment: seg }) })).json(); }
     catch (_) { b.disabled = false; b.innerHTML = '<i class="fas fa-bolt"></i>START'; this.toast('No connection: try again', 'er'); return; }
     if (!d.success) { this.toast(d.error || 'Could not spin', 'er'); this.closeM('spin'); this.loadTasks(); return; }
     const won = /^coin/.test(d.prize);
@@ -4248,7 +4274,7 @@ const A = {
     try {
       const r = await fetch('/api/spaces/buy', {
         method:  'POST',
-        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + this.token }
+        headers: { 'Content-Type': 'application/json', 'x-auth-token': this.token }
       });
       const data = await r.json();
       if (!data.success) { this.toast(data.error || 'Failed', 'err'); return; }
@@ -4419,7 +4445,7 @@ const A = {
       // Pull subscription expiry + coin balance from user account (parallel-safe)
       if (this.token) {
         try {
-          const cr = await fetch('/api/custom/me', { headers: { 'Authorization': 'Bearer ' + this.token } });
+          const cr = await fetch('/api/custom/me', { headers: { 'x-auth-token': this.token } });
           const cd = await cr.json();
           if (cd.success) {
             document.getElementById('mbpCoinBox').style.display = 'flex';
@@ -4602,7 +4628,7 @@ const A = {
     if (on && !confirm(`Turn on ${name} for your bot?\n\n• You can then use ${cmd} in your bot (only you, the owner).\n• Each use counts like on the website: your Premium free ${kind === 'react' ? 'reacts' : 'votes'} first, then 1 KM coin from your balance.\n• An API key named "Bot service" is made in your account for it (only once — it is reused).`)) { el.checked = false; return; }
     el.disabled = true;
     try {
-      const r = await fetch('/api/managebot/bot-service', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + this.token }, body: JSON.stringify({ server: this._mbp.server, token: this._mbp.token, number: this._mbp.number, kind, on }) });
+      const r = await fetch('/api/managebot/bot-service', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-auth-token': this.token }, body: JSON.stringify({ server: this._mbp.server, token: this._mbp.token, number: this._mbp.number, kind, on }) });
       const d = await r.json().catch(() => ({}));
       if (!d.success) { el.checked = !on; this.toast(d.error || 'Failed', 'er'); return; }
       if (this._mbpPrem) { this._mbpPrem.channelReact = !!d.react; this._mbpPrem.pollVote = !!d.vote; }
@@ -4683,8 +4709,8 @@ const A = {
     let res;
     try {
       res = body === undefined
-        ? await fetch(path, { headers: { 'Authorization': 'Bearer ' + this.token } })
-        : await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + this.token }, body: JSON.stringify(body) });
+        ? await fetch(path, { headers: { 'x-auth-token': this.token } })
+        : await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-auth-token': this.token }, body: JSON.stringify(body) });
     } catch (_) { throw new Error('No connection to the site — check your network and try again.'); }
     let d = null; try { d = JSON.parse(await res.text()); } catch (_) {}
     if (!d) throw new Error(res.status === 404 ? 'This part is not on the site yet — redeploy the site once to get it.' : 'The site did not answer properly — wait a moment and try again.');
@@ -5176,7 +5202,7 @@ const A = {
     try {
       const r = await fetch('/api/custom/subscribe', {
         method:  'POST',
-        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + this.token },
+        headers: { 'Content-Type': 'application/json', 'x-auth-token': this.token },
         body:    JSON.stringify({ days: 7 })
       });
       const data = await r.json();
@@ -5204,7 +5230,7 @@ const A = {
     try {
       const r = await fetch('/api/custom/save', {
         method:  'POST',
-        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + this.token },
+        headers: { 'Content-Type': 'application/json', 'x-auth-token': this.token },
         body:    JSON.stringify({
           phoneNumber: this._mbp.number,
           name:     name || null,
@@ -5233,7 +5259,7 @@ const A = {
     try {
       const r = await fetch('/api/custom/reset', {
         method:  'POST',
-        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + this.token },
+        headers: { 'Content-Type': 'application/json', 'x-auth-token': this.token },
         body:    JSON.stringify({ phoneNumber: this._mbp.number })
       });
       const data = await r.json();
@@ -5258,7 +5284,7 @@ const A = {
     try {
       const r = await fetch('/api/custom/auto-renew', {
         method:  'POST',
-        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + this.token },
+        headers: { 'Content-Type': 'application/json', 'x-auth-token': this.token },
         body:    JSON.stringify({ autoRenew: on, plan })
       });
       const data = await r.json();
@@ -5456,7 +5482,7 @@ const A = {
         this._mbp.token = ld.token;
         this._mbp.server = ld.server;
         try {
-          const cr = await fetch('/api/custom/me', { headers: { 'Authorization': 'Bearer ' + this.token } });
+          const cr = await fetch('/api/custom/me', { headers: { 'x-auth-token': this.token } });
           const cd = await cr.json();
           if (cd.success) {
             document.getElementById('mbpCoinBox').style.display = 'flex';
@@ -5580,7 +5606,7 @@ const A = {
     if (this.user) {
       this.user.hideBalance = next;
       localStorage.setItem('king_user', JSON.stringify(this.user));
-      fetch('/api/profile/privacy', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + this.token }, body: JSON.stringify({ hideBalance: next }) }).catch(() => {});
+      fetch('/api/profile/privacy', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-auth-token': this.token }, body: JSON.stringify({ hideBalance: next }) }).catch(() => {});
     }
     this._renderCoinBar();
     this._renderProfBalance();
@@ -5858,7 +5884,7 @@ const A = {
   async adminSetSeason(k) {
     const want = this._seasonServer === k ? '' : k;   // turning the one that is on switches it off
     try {
-      const d = await (await fetch('/api/admin/season', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + this.token }, body: JSON.stringify({ season: want }) })).json();
+      const d = await (await fetch('/api/admin/season', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-auth-token': this.token }, body: JSON.stringify({ season: want }) })).json();
       if (d.success) {
         this._seasonServer = d.season || '';
         if (!this._seasonPreview) this._applySeason(this._seasonServer, { cache: true });
@@ -6231,7 +6257,7 @@ const A = {
   },
   async _cvLoadStatus() {
     try {
-      const r = await fetch('/api/channel-vote/status', { headers: { 'Authorization': 'Bearer ' + this.token } });
+      const r = await fetch('/api/channel-vote/status', { headers: { 'x-auth-token': this.token } });
       const d = await r.json();
       if (!d.success) return;
       if (this.user) this.user.isPremium = !!d.premium;
@@ -6302,7 +6328,7 @@ const A = {
     const number = (document.getElementById('cvPremNumber').value || '').replace(/\D/g, '');
     if (!number) { this.toast('Enter your bot number', 'er'); return; }
     const btn = document.getElementById('cvPremBtn'); btn.disabled = true;
-    const post = (body) => fetch('/api/channel-react/premium-link', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + this.token }, body: JSON.stringify(body) }).then(r => r.json());
+    const post = (body) => fetch('/api/channel-react/premium-link', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-auth-token': this.token }, body: JSON.stringify(body) }).then(r => r.json());
     try {
       const d = await post({ number });
       if (d.notPremium) { this.toast('This number is not premium', 'er'); this.openUpgradeModal(); return; }
@@ -6323,7 +6349,7 @@ const A = {
     const btn = document.getElementById('cvCheckBtn'); btn.disabled = true;
     box.innerHTML = '<div class="empty"><div class="sp" style="margin:0 auto"></div></div>';
     try {
-      const r = await fetch('/api/channel-poll/info', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + this.token }, body: JSON.stringify({ link }) });
+      const r = await fetch('/api/channel-poll/info', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-auth-token': this.token }, body: JSON.stringify({ link }) });
       const d = await r.json();
       if (!d.success) { box.innerHTML = `<div class="cr-result er">${this._esc(d.error || 'Failed')}</div>`; return; }
       if (!d.isPoll) {
@@ -6390,7 +6416,7 @@ const A = {
     btn.disabled = true; btn.innerHTML = '<div class="sp"></div> Sending…';
     out.innerHTML = '';
     try {
-      const r = await fetch('/api/channel-poll/vote', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + this.token }, body: JSON.stringify({ link: this._cvPoll.link, option: Number(pick.value), amount: this._amtValue('cv') }) });
+      const r = await fetch('/api/channel-poll/vote', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-auth-token': this.token }, body: JSON.stringify({ link: this._cvPoll.link, option: Number(pick.value), amount: this._amtValue('cv') }) });
       const d = await r.json();
       if (d.cooldown) { this._cvSetNextAt(d.nextAt ? Date.parse(d.nextAt) : 0); if (d.dailyLocked) this._cvLoadStatus(); out.innerHTML = `<div class="cr-result er">${this._esc(d.error || 'Please wait')}</div>`; return; }
       if (!d.success) { out.innerHTML = `<div class="cr-result er">${this._esc(d.error || 'Failed')}</div>`; return; }
@@ -6441,7 +6467,7 @@ const A = {
   _crNextAt: 0,
   async _crLoadStatus() {
     try {
-      const r = await fetch('/api/channel-react/status', { headers: { 'Authorization': 'Bearer ' + this.token } });
+      const r = await fetch('/api/channel-react/status', { headers: { 'x-auth-token': this.token } });
       const d = await r.json();
       if (!d.success) return;
       if (this.user) this.user.isPremium = !!d.premium;
@@ -6522,7 +6548,7 @@ const A = {
     const btn = document.getElementById('crPremBtn');
     btn.disabled = true;
     try {
-      const r = await fetch('/api/channel-react/premium-link', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + this.token }, body: JSON.stringify({ number }) });
+      const r = await fetch('/api/channel-react/premium-link', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-auth-token': this.token }, body: JSON.stringify({ number }) });
       const d = await r.json();
       if (d.notPremium) { this.toast('This number is not premium', 'er'); this.openUpgradeModal(); return; }
       if (!d.success) { this.toast(d.error || 'Failed', 'er'); return; }
@@ -6536,7 +6562,7 @@ const A = {
     const btn = document.getElementById('crPremConfirmBtn');
     btn.disabled = true;
     try {
-      const send = (replace) => fetch('/api/channel-react/premium-link', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + this.token }, body: JSON.stringify({ number: this._crPremNumber, confirm: true, replace }) }).then(r => r.json());
+      const send = (replace) => fetch('/api/channel-react/premium-link', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-auth-token': this.token }, body: JSON.stringify({ number: this._crPremNumber, confirm: true, replace }) }).then(r => r.json());
       let d = await send(false);
       this.closeM('crPremConfirm');
       if (d.needsReplace) { if (!(await this._askReplace(d, this._crPremNumber))) return; d = await send(true); }
@@ -6601,7 +6627,7 @@ const A = {
   try {
     const res = await fetch('/api/redeem', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + this.token },
+      headers: { 'Content-Type': 'application/json', 'x-auth-token': this.token },
       body: JSON.stringify({ code })
     });
     const data = await res.json();
@@ -6646,7 +6672,7 @@ const A = {
     try {
       const response = await fetch('/api/channel/follow', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + this.token },
+        headers: { 'Content-Type': 'application/json', 'x-auth-token': this.token },
         body: JSON.stringify({ number, link })
       });
       const data = await response.json();
@@ -6745,7 +6771,7 @@ const A = {
     if (this.turnstileSiteKey && !cfToken) { btn.disabled = false; btn.innerHTML = '<i class="fas fa-paper-plane"></i> Send Reactions'; resultDiv.style.display = 'none'; return; }
     const res = await fetch('/api/channel-react', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + this.token },
+      headers: { 'Content-Type': 'application/json', 'x-auth-token': this.token },
       body: JSON.stringify({ link, emoji, random, useMode, cfToken, amount: A._amtValue('cr') })
     });
     const data = await res.json();
@@ -7422,7 +7448,7 @@ const A = {
     try {
       const res = await fetch('/api/coins/topup/initiate', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + this.token },
+        headers: { 'Content-Type': 'application/json', 'x-auth-token': this.token },
         body: JSON.stringify({ ...this._selectedPkg, country: document.getElementById('topupCountry').value })
       });
       const data = await res.json();
@@ -7441,7 +7467,7 @@ const A = {
     if (!this.token) { this.toast('Sign in to see your payment', 'in'); return; }
     for (let i = 0; i < 6; i++) {
       try {
-        const r = await fetch('/api/payments/verify?reference=' + encodeURIComponent(ref), { headers: { 'Authorization': 'Bearer ' + this.token } });
+        const r = await fetch('/api/payments/verify?reference=' + encodeURIComponent(ref), { headers: { 'x-auth-token': this.token } });
         const d = await r.json();
         if (d.success && d.status === 'paid') {
           this.toast(d.kind === 'premium' ? (d.forOther && d.number ? `Payment received — Premium is on for +${d.number} 🎉` : 'Payment received — your Premium is on 🎉') : d.kind === 'refill' ? 'Payment received — your free uses are full again 🎉' : `Payment received — ${d.coins} coins added 🎉`, 'ok');
@@ -7845,7 +7871,7 @@ async _doPair() {
     this._botPollBusy = true;
     try {
       const r = await fetch('/api/status?numbers=' + encodeURIComponent(nums.join(',')), {
-        headers: this.token ? { 'Authorization': 'Bearer ' + this.token } : {}
+        headers: this.token ? { 'x-auth-token': this.token } : {}
       });
       const d = await r.json();
       if (d && d.success) {
@@ -7935,7 +7961,7 @@ async _doPair() {
       headers: {
         'Content-Type': 'application/json',
         'X-Force-Delete': 'true',
-        'Authorization': 'Bearer ' + this.token || ''
+        'x-auth-token': this.token || ''
       },
       // deviceId proves a guest owns the bot they paired, so the server can
       // let them delete it while blocking deletes of other people's bots.
@@ -7973,7 +7999,7 @@ async _doPair() {
     if (!code) { this.toast('Enter a code', 'er'); return; }
     if (!this.token) { this.openM('login'); return; }
     try {
-      const res = await fetch('/api/redeem', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + this.token }, body: JSON.stringify({ code }) });
+      const res = await fetch('/api/redeem', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-auth-token': this.token }, body: JSON.stringify({ code }) });
       const data = await res.json();
       if (data.success) { this.toast(data.message, 'ok'); document.getElementById('redeemIn').value = ''; await this._refreshUser(); this._loadMyBotsCard(); }
       else this.toast(data.error || 'Invalid code', 'er');
@@ -8289,7 +8315,7 @@ async _doPair() {
   async _refreshUser() {
     if (!this.token) return;
     try {
-      const res = await fetch('/api/me', { headers: { 'Authorization': 'Bearer ' + this.token } });
+      const res = await fetch('/api/me', { headers: { 'x-auth-token': this.token } });
       if (res.ok) {
         const data = await res.json();
         if (data.success) {
@@ -8340,7 +8366,7 @@ async _doPair() {
   async _syncAccountBots() {
     if (!this.token) return;
     try {
-      const r = await fetch('/api/my-bots', { headers: { 'Authorization': 'Bearer ' + this.token } });
+      const r = await fetch('/api/my-bots', { headers: { 'x-auth-token': this.token } });
       const d = await r.json();
       if (!d.success) return;
       const digits = (v) => String(v || '').replace(/\D/g, '');
@@ -8363,7 +8389,7 @@ async _doPair() {
   logout(silent) {   // silent: signed out by the site itself (a new device took the place) — no "Logged out" note, nothing to tell the server
     try { this._chatFlush(); if (this._chat) this._chat.active = false; this._chat = null; this._chatUnreadA = 0; } catch (_) {}   // save where this account stopped reading
     this._pushForget();   // this phone stops getting the account's notifications
-    if (this.token && !silent) fetch('/api/logout', { method: 'POST', headers: { 'Authorization': 'Bearer ' + this.token } }).catch(() => {});
+    if (this.token && !silent) fetch('/api/logout', { method: 'POST', headers: { 'x-auth-token': this.token } }).catch(() => {});
     this.token = null; this.user = null;
     localStorage.removeItem('king_token'); localStorage.removeItem('king_user');
     this._applyAccent(this.accentColor); this._syncPremiumUI();
@@ -8408,7 +8434,7 @@ async _doPair() {
     if (!number) { this.toast('Enter your bot number', 'er'); return; }
     const btn = document.getElementById('profNumBtn'); if (btn) btn.disabled = true;
     try {
-      const send = (replace) => fetch('/api/number/bind', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + this.token }, body: JSON.stringify({ number, replace }) }).then(r => r.json());
+      const send = (replace) => fetch('/api/number/bind', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-auth-token': this.token }, body: JSON.stringify({ number, replace }) }).then(r => r.json());
       let d = await send(false);
       if (d.needsReplace) { if (!(await this._askReplace(d, number))) return; d = await send(true); }
       if (!d.success) { this.toast(d.error || 'Failed', 'er'); return; }
@@ -8421,7 +8447,7 @@ async _doPair() {
     const n = this.user && this.user.boundNumber; if (!n) return;
     if (!confirm(`Unbind +${n} from this account?\n\nIf this number gave your account Premium, that goes with it. You can link it again later.`)) return;
     try {
-      const r = await fetch('/api/number/unbind', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + this.token } });
+      const r = await fetch('/api/number/unbind', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-auth-token': this.token } });
       const d = await r.json();
       if (!d.success) { this.toast(d.error || 'Failed', 'er'); return; }
       this.toast('Number unbound', 'ok');
@@ -8430,7 +8456,6 @@ async _doPair() {
   },
 
   async loadProfile() {
-    this.loadNotifSetting();
     if (!this.user) { this.openM('login'); return; }
     await this._refreshUser();
     const u = this.user;
@@ -8450,7 +8475,7 @@ async _doPair() {
     this.loadProfNumber();
     document.getElementById('hideFollowingToggle').checked = !!u.hideFollowing;
     document.getElementById('hideLastActiveToggle').checked = !!u.hideLastActive;
-    fetch(`/api/users/${u.username}`, { headers: { 'Authorization': 'Bearer ' + this.token } }).then(r => r.json()).then(data => {
+    fetch(`/api/users/${u.username}`, { headers: { 'x-auth-token': this.token } }).then(r => r.json()).then(data => {
       if (data.success) {
         document.getElementById('profFollowers').textContent = data.user.followersCount;
         document.getElementById('profFollowing').textContent = data.user.followingCount;
@@ -8517,7 +8542,7 @@ async _doPair() {
   async loadApiKeys() {
     const box = document.getElementById('akList'); if (!this.token) return;
     try {
-      const r = await fetch('/api/me/apikeys', { headers: { 'Authorization': 'Bearer ' + this.token } });
+      const r = await fetch('/api/me/apikeys', { headers: { 'x-auth-token': this.token } });
       const d = await r.json();
       if (!d.success) { if (box) box.innerHTML = `<div class="ms">${this._esc(d.error || 'Could not load your keys')}</div>`; return; }
       this._akCount = d.keys.length; this._akMax = d.max;
@@ -8534,7 +8559,7 @@ async _doPair() {
     this._btnBusy(btn, true, 'Creating…');
     try {
       const name = document.getElementById('akName').value.trim();
-      const r = await fetch('/api/me/apikeys', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + this.token }, body: JSON.stringify({ name }) });
+      const r = await fetch('/api/me/apikeys', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-auth-token': this.token }, body: JSON.stringify({ name }) });
       const d = await r.json();
       if (!d.success) { this.toast(d.error || 'Could not create the key', 'er'); return; }
       this._akLastKey = d.key;
@@ -8552,7 +8577,7 @@ async _doPair() {
   async revokeApiKey(id) {
     if (!confirm('Revoke this key?\n\nAnything using it stops working right away. This cannot be undone.')) return;
     try {
-      const r = await fetch('/api/me/apikeys/' + encodeURIComponent(id), { method: 'DELETE', headers: { 'Authorization': 'Bearer ' + this.token } });
+      const r = await fetch('/api/me/apikeys/' + encodeURIComponent(id), { method: 'DELETE', headers: { 'x-auth-token': this.token } });
       const d = await r.json();
       if (d.success) { this.toast('Key revoked', 'ok'); const m = this._akLocal(); delete m[id]; this._akSaveLocal(m); const nb = document.getElementById('akNew'); if (nb) nb.style.display = 'none'; this._akLastKey = null; this.loadApiKeys(); }
       else this.toast(d.error || 'Could not revoke', 'er');
@@ -8630,7 +8655,7 @@ async _doPair() {
     const bio = document.getElementById('bioIn').value;
     this._btnBusy(btn, true, 'Saving…');
     try {
-      const res = await fetch('/api/profile/update', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + this.token }, body: JSON.stringify({ bio }) });
+      const res = await fetch('/api/profile/update', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-auth-token': this.token }, body: JSON.stringify({ bio }) });
       const data = await res.json();
       if (data.success) { this.toast('Bio saved!', 'ok'); await this._refreshUser(); document.getElementById('profBio').textContent = bio || 'No bio yet.'; }
       else this.toast(data.error || 'Save failed', 'er');
@@ -8670,7 +8695,7 @@ async _doPair() {
 
   async saveHideFollowing(checked) {
     try {
-      const res = await fetch('/api/profile/privacy', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + this.token }, body: JSON.stringify({ hideFollowing: checked }) });
+      const res = await fetch('/api/profile/privacy', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-auth-token': this.token }, body: JSON.stringify({ hideFollowing: checked }) });
       const data = await res.json();
       if (data.success) { this.toast(checked ? 'Following list hidden' : 'Following list visible to all', 'ok'); await this._refreshUser(); }
       else this.toast(data.error || 'Failed', 'er');
@@ -8679,7 +8704,7 @@ async _doPair() {
 
   async saveHideLastActive(checked) {
     try {
-      const res = await fetch('/api/profile/privacy', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + this.token }, body: JSON.stringify({ hideLastActive: checked }) });
+      const res = await fetch('/api/profile/privacy', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-auth-token': this.token }, body: JSON.stringify({ hideLastActive: checked }) });
       const data = await res.json();
       if (data.success) { this.toast(checked ? 'Last active hidden' : 'Last active visible to all', 'ok'); await this._refreshUser(); }
       else this.toast(data.error || 'Failed', 'er');
@@ -8737,7 +8762,7 @@ async _doPair() {
   async requestAccountDeletion() {
     const confirmText = document.getElementById('deleteAccountConfirmText').value.trim();
     try {
-      const res = await fetch('/api/profile/delete-request', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + this.token }, body: JSON.stringify({ confirm: confirmText }) });
+      const res = await fetch('/api/profile/delete-request', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-auth-token': this.token }, body: JSON.stringify({ confirm: confirmText }) });
       const data = await res.json();
       if (data.success) {
         this.toast('Account deletion scheduled. You can cancel within 7 days.', 'ok');
@@ -8751,7 +8776,7 @@ async _doPair() {
   async cancelAccountDeletion() {
     if (!confirm('Cancel the scheduled deletion and keep your account?')) return;
     try {
-      const res = await fetch('/api/profile/delete-cancel', { method: 'POST', headers: { 'Authorization': 'Bearer ' + this.token } });
+      const res = await fetch('/api/profile/delete-cancel', { method: 'POST', headers: { 'x-auth-token': this.token } });
       const data = await res.json();
       if (data.success) {
         this.toast('Account deletion cancelled', 'ok');
@@ -8767,7 +8792,7 @@ async _doPair() {
     this._applyAccent(color);
     this._renderAccentPicker();
     try {
-      const res = await fetch('/api/profile/accent', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + this.token }, body: JSON.stringify({ accentColor: color }) });
+      const res = await fetch('/api/profile/accent', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-auth-token': this.token }, body: JSON.stringify({ accentColor: color }) });
       const data = await res.json();
       if (data.success) { if (this.user) this.user.accentColor = color; localStorage.setItem('king_user', JSON.stringify(this.user)); }
       else this.toast(data.error || 'Failed to save color', 'er');
@@ -8791,7 +8816,7 @@ async _doPair() {
     const btn = document.getElementById('editProfileBtn');
     btn.disabled = true; btn.innerHTML = '<div class="sp"></div> Saving...';
     try {
-      const res = await fetch('/api/profile/edit', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + this.token }, body: JSON.stringify({ firstName, lastName, username }) });
+      const res = await fetch('/api/profile/edit', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-auth-token': this.token }, body: JSON.stringify({ firstName, lastName, username }) });
       const data = await res.json();
       if (data.success) {
         this.toast('Profile updated!', 'ok');
@@ -8808,7 +8833,7 @@ async _doPair() {
     this.toast('Uploading photo...', 'in');
     const fd = new FormData(); fd.append('photo', input.files[0]);
     try {
-      const res = await fetch('/api/profile/photo', { method: 'POST', headers: { 'Authorization': 'Bearer ' + this.token }, body: fd });
+      const res = await fetch('/api/profile/photo', { method: 'POST', headers: { 'x-auth-token': this.token }, body: fd });
       const data = await res.json();
       if (data.success) {
         this.user.photo = data.photo; localStorage.setItem('king_user', JSON.stringify(this.user));
@@ -8836,7 +8861,7 @@ async _doPair() {
     const btn = document.getElementById('pnBtn'); btn.disabled = true;
     out.innerHTML = '<div style="font-size:.82rem;color:var(--t2);margin-bottom:.6rem"><i class="fas fa-circle-notch fa-spin"></i> Checking…</div>';
     try {
-      const r = await fetch('/api/channel-react/premium-link', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + this.token }, body: JSON.stringify({ number }) });
+      const r = await fetch('/api/channel-react/premium-link', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-auth-token': this.token }, body: JSON.stringify({ number }) });
       const d = await r.json();
       btn.disabled = false;
       if (d.notPremium) {
@@ -8853,7 +8878,7 @@ async _doPair() {
   async premNumConfirm() {
     const btn = document.getElementById('pnBtn'); btn.disabled = true;
     try {
-      const send = (replace) => fetch('/api/channel-react/premium-link', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + this.token }, body: JSON.stringify({ number: this._pnNumber, confirm: true, replace }) }).then(r => r.json());
+      const send = (replace) => fetch('/api/channel-react/premium-link', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-auth-token': this.token }, body: JSON.stringify({ number: this._pnNumber, confirm: true, replace }) }).then(r => r.json());
       let d = await send(false);
       if (d.needsReplace) { if (!(await this._askReplace(d, this._pnNumber))) { btn.disabled = false; return; } d = await send(true); }
       if (!d.success) { btn.disabled = false; document.getElementById('pnResult').innerHTML = `<div style="color:var(--er);font-size:.84rem;margin-bottom:.7rem">${this._esc(d.error || 'Could not link it')}</div>`; return; }
@@ -8904,7 +8929,7 @@ async _doPair() {
     const btn = document.getElementById('rwClaim');
     if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fas fa-circle-notch fa-spin"></i> Claiming…'; }
     try {
-      const res = await fetch('/api/rewards/claim', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + this.token }, body: JSON.stringify({ kind }) });
+      const res = await fetch('/api/rewards/claim', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-auth-token': this.token }, body: JSON.stringify({ kind }) });
       const d = await res.json();
       if (!d.success) { this.toast(d.error || 'Could not claim', 'er'); if (btn) { btn.disabled = false; btn.innerHTML = 'Try again'; } return; }
       if (this.user) { this.user.coins = d.coins; this.user.rewards[kind].available = false; localStorage.setItem('king_user', JSON.stringify(this.user)); }
@@ -8916,7 +8941,7 @@ async _doPair() {
     } catch (_) { this.toast('Network error. Try again.', 'er'); if (btn) { btn.disabled = false; btn.innerHTML = 'Try again'; } }
   },
   async dismissReward(kind) {
-    try { await fetch('/api/rewards/dismiss', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + this.token }, body: JSON.stringify({ kind }) }); } catch (_) {}
+    try { await fetch('/api/rewards/dismiss', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-auth-token': this.token }, body: JSON.stringify({ kind }) }); } catch (_) {}
     if (this.user && this.user.rewards) this.user.rewards[kind].dismissed = true;
     this.finishReward();
   },
@@ -8959,24 +8984,16 @@ async _doPair() {
     } catch (_) {}
   },
 
-  async setNotifEnabled(enabled) {
-    if (!this.token) return;
-    try { const r = await fetch('/api/notifications/settings', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + this.token }, body: JSON.stringify({ enabled: !!enabled }) }); const d = await r.json(); if (!d.success) throw new Error(d.error || 'Could not save setting'); const a=document.getElementById('notifEnabledToggle'), b=document.getElementById('profileNotifEnabledToggle'); if(a) a.checked=!!enabled; if(b) b.checked=!!enabled; if(!enabled){const list=document.getElementById('notifList');if(list)list.innerHTML='<div class=\"empty\"><p>Notifications are turned off</p></div>';} else this.loadNotifs(); this.toast(enabled?'Notifications enabled':'Notifications disabled','ok'); } catch(e) { this.toast(e.message || 'Could not save notification setting','er'); }
-  },
-  async loadNotifSetting() { try { const d=await (await fetch('/api/notifications/settings',{headers:{'x-auth-token':this.token}})).json(); const v=d.enabled!==false; ['notifEnabledToggle','profileNotifEnabledToggle'].forEach(id=>{const el=document.getElementById(id);if(el)el.checked=v;}); } catch(_) {} },
-
   async loadNotifs() {
     if (!this.token) { this.openM('login'); return; }
-    await this.loadNotifSetting();
     document.getElementById('notifList').innerHTML = '<div class="empty"><div class="sp" style="margin:0 auto"></div></div>';
-    fetch('/api/notifications/read', { method: 'POST', headers: { 'Authorization': 'Bearer ' + this.token } }).then(() => {
+    fetch('/api/notifications/read', { method: 'POST', headers: { 'x-auth-token': this.token } }).then(() => {
       if (this.user) { this.user.unreadNotifs = 0; localStorage.setItem('king_user', JSON.stringify(this.user)); this._updateMenu(); }
     }).catch(() => {});
     try {
-      const res = await fetch('/api/notifications', { headers: { 'Authorization': 'Bearer ' + this.token } });
+      const res = await fetch('/api/notifications', { headers: { 'x-auth-token': this.token } });
       const data = await res.json();
       if (!data.success) return;
-      if (data.enabled === false) { const list=document.getElementById('notifList'); if(list) list.textContent='Notifications are turned off'; return; }
       this.renderPushCard();
       const icons = { receipt:'🧾', credited:'✨', welcome:'👋', referral:'🎉', bot_space:'🤖', gift:'🎁', gift_received:'🎁', gift_accepted:'✅', gift_declined:'↩️', redeem:'🎁', verified:'✅', ban:'🚫', chatban:'🔇', promoted:'🛡️', broadcast:'📢', pinned:'📌', reward:'🎁', default:'🔔' };
       const colors = { receipt:'rgba(34,197,94,.16)', credited:'rgba(245,158,11,.16)', welcome:'rgba(var(--p-rgb),.15)', referral:'rgba(16,185,129,.15)', bot_space:'rgba(59,130,246,.15)', gift:'rgba(240,147,251,.15)', gift_received:'rgba(255,215,0,.15)', gift_accepted:'rgba(0,255,163,.15)', gift_declined:'rgba(239,68,68,.15)', ban:'rgba(239,68,68,.15)', chatban:'rgba(239,68,68,.15)', verified:'rgba(59,130,246,.15)', promoted:'rgba(245,158,11,.15)', broadcast:'rgba(245,158,11,.15)', pinned:'rgba(245,158,11,.15)', reward:'rgba(245,180,23,.2)', default:'rgba(100,116,139,.15)' };
@@ -9003,14 +9020,14 @@ async _doPair() {
 
   async markAllRead() {
     if (!this.token) return;
-    await fetch('/api/notifications/read', { method: 'POST', headers: { 'Authorization': 'Bearer ' + this.token } });
+    await fetch('/api/notifications/read', { method: 'POST', headers: { 'x-auth-token': this.token } });
     if (this.user) { this.user.unreadNotifs = 0; localStorage.setItem('king_user', JSON.stringify(this.user)); this._updateMenu(); }
     this.loadNotifs(); this.toast('All marked as read', 'ok');
   },
 
   async deleteNotif(id) {
     try {
-      await fetch(`/api/notifications/${id}`, { method: 'DELETE', headers: { 'Authorization': 'Bearer ' + this.token } });
+      await fetch(`/api/notifications/${id}`, { method: 'DELETE', headers: { 'x-auth-token': this.token } });
       const el = document.getElementById(`ni-${id}`);
       if (el) { el.style.opacity = '0'; el.style.transform = 'translateX(40px)'; el.style.transition = 'all .25s'; setTimeout(() => el.remove(), 250); }
     } catch { this.toast('Delete failed', 'er'); }
@@ -9075,7 +9092,7 @@ async _doPair() {
       body.innerHTML = '<div class="eh-inline" style="padding:3.5rem 0">' + this._loaderHTML(52, 'Loading user…') + '</div>';
     }
     try {
-      const headers = this.token ? { 'Authorization': 'Bearer ' + this.token } : {};
+      const headers = this.token ? { 'x-auth-token': this.token } : {};
       const res = await fetch(`/api/users/${encodeURIComponent(username)}`, { headers });
       const data = await res.json();
       if (!data.success) { this.toast(data.error || 'User not found', 'er'); if (!quiet) this.userBack(); return; }
@@ -9162,7 +9179,7 @@ async _doPair() {
     reader.readAsDataURL(blob);
     const fd = new FormData(); fd.append('cover', blob, 'cover.jpg');
     try {
-      const data = await (await fetch('/api/profile/cover', { method: 'POST', headers: { 'Authorization': 'Bearer ' + this.token }, body: fd })).json();
+      const data = await (await fetch('/api/profile/cover', { method: 'POST', headers: { 'x-auth-token': this.token }, body: fd })).json();
       if (data.success) this.user.coverAt = data.coverAt;
     } catch (_) { /* ignore server error - we already saved locally */ }
     this.user.hasCover = true; this.user.coverAt = this.user.coverAt || Date.now();
@@ -9175,7 +9192,7 @@ async _doPair() {
     if (!this.token || !confirm('Remove your cover photo?')) return;
     try { localStorage.removeItem('eh_cover_' + this.user.username); } catch (_) {}
     try {
-      await fetch('/api/profile/cover/remove', { method: 'POST', headers: { 'Authorization': 'Bearer ' + this.token } });
+      await fetch('/api/profile/cover/remove', { method: 'POST', headers: { 'x-auth-token': this.token } });
     } catch (_) {}
     this.user.hasCover = false; this.user.coverAt = 0; try { localStorage.setItem('king_user', JSON.stringify(this.user)); } catch (_) {}
     this._applyCover(document.getElementById('profCover'), this.user.username, false, 0);
@@ -9252,7 +9269,7 @@ async _doPair() {
       const k = await (await fetch('/api/push/key')).json();
       sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: this._b64ToU8(k.publicKey) });
     }
-    const r = await (await fetch('/api/push/subscribe', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + this.token }, body: JSON.stringify({ subscription: sub.toJSON() }) })).json();
+    const r = await (await fetch('/api/push/subscribe', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-auth-token': this.token }, body: JSON.stringify({ subscription: sub.toJSON() }) })).json();
     if (!r.success) throw new Error(r.error || 'Failed');
   },
   async enablePush() {
@@ -9270,7 +9287,7 @@ async _doPair() {
   async disablePush() {
     try {
       const reg = await this._pushReg(); const sub = reg && await reg.pushManager.getSubscription();
-      if (sub) { fetch('/api/push/unsubscribe', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + this.token }, body: JSON.stringify({ endpoint: sub.endpoint }) }).catch(() => {}); await sub.unsubscribe(); }
+      if (sub) { fetch('/api/push/unsubscribe', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-auth-token': this.token }, body: JSON.stringify({ endpoint: sub.endpoint }) }).catch(() => {}); await sub.unsubscribe(); }
       this.toast('Phone notifications are off', 'ok');
     } catch (_) {}
     this.renderPushCard();
@@ -9366,7 +9383,7 @@ async _doPair() {
   async toggleFollow(username) {
     if (!this.token) { this.openM('login'); return; }
     try {
-      const res = await fetch(`/api/users/${username}/follow`, { method: 'POST', headers: { 'Authorization': 'Bearer ' + this.token } });
+      const res = await fetch(`/api/users/${username}/follow`, { method: 'POST', headers: { 'x-auth-token': this.token } });
       const data = await res.json();
       if (!data.success) { this.toast(data.error || 'Failed', 'er'); return; }
       this.viewUser(username, true);
@@ -9376,7 +9393,7 @@ async _doPair() {
   async toggleLike(username) {
     if (!this.token) { this.openM('login'); return; }
     try {
-      const res = await fetch(`/api/users/${username}/like`, { method: 'POST', headers: { 'Authorization': 'Bearer ' + this.token } });
+      const res = await fetch(`/api/users/${username}/like`, { method: 'POST', headers: { 'x-auth-token': this.token } });
       const data = await res.json();
       if (!data.success) { this.toast(data.error || 'Failed', 'er'); return; }
       this.viewUser(username, true);
@@ -9419,7 +9436,7 @@ async _doPair() {
       // the chat paints noticeably sooner.
       if (this._chatFlushP) await Promise.race([this._chatFlushP, new Promise(r => setTimeout(r, 800))]);   // the marker sent a moment ago has landed
       const msgsPromise = this.token
-        ? fetch('/api/community/resume', { headers: { 'Authorization': 'Bearer ' + this.token } }).then(r => r.json()).catch(() => null)
+        ? fetch('/api/community/resume', { headers: { 'x-auth-token': this.token } }).then(r => r.json()).catch(() => null)
         : fetch('/api/community/messages').then(r => r.json()).catch(() => null);
       const res = await fetch('/api/community/status');
       const s = await res.json();
@@ -9467,7 +9484,7 @@ async _doPair() {
     const tick = async () => {
       const el = document.getElementById('chatSub'); if (!el || document.hidden || this.currentPage !== 'community') return;
       try {
-        const d = await (await fetch('/api/community/live', { headers: { 'Authorization': 'Bearer ' + this.token || '' } })).json();
+        const d = await (await fetch('/api/community/live', { headers: { 'x-auth-token': this.token || '' } })).json();
         if (!d || !d.success) return;
         if (d.typing && d.typing.length) { el.className = 'ty'; el.innerHTML = this._esc(d.typing.join(', ')) + ' typing<span class="ty-d"><i>.</i><i>.</i><i>.</i></span>'; }
         else if (d.online > 0) { el.className = ''; el.innerHTML = '<span class="on-dot"></span>' + d.online + ' online'; }
@@ -9479,7 +9496,7 @@ async _doPair() {
   chatTyping() {
     if (!this.token || Date.now() - (this._tyAt || 0) < 2500) return;
     this._tyAt = Date.now();
-    fetch('/api/community/typing', { method: 'POST', headers: { 'Authorization': 'Bearer ' + this.token } }).catch(() => {});
+    fetch('/api/community/typing', { method: 'POST', headers: { 'x-auth-token': this.token } }).catch(() => {});
   },
 
   async _fetchMsgs() {
@@ -9570,7 +9587,7 @@ async _doPair() {
     st.loading = true;
     try {
       const q = new URLSearchParams({ after: String(this._chatAt(st.msgs[st.msgs.length - 1])), limit: '100' });
-      const d = await (await fetch('/api/community/messages?' + q, { headers: { 'Authorization': 'Bearer ' + this.token || '' } })).json();
+      const d = await (await fetch('/api/community/messages?' + q, { headers: { 'x-auth-token': this.token || '' } })).json();
       if (this._chat !== st || !st.active) return;
       if (d && d.success) {
         const have = new Set(st.msgs.map(m => String(m._id))), add = (d.messages || []).filter(m => !have.has(String(m._id)));
@@ -9650,7 +9667,7 @@ async _doPair() {
     if (!st || !this.token || st.readAt <= st.sentAt) return;
     const at = st.readAt, prev = st.sentAt; st.sentAt = at;
     const undo = () => { if (st.sentAt === at) st.sentAt = prev; };
-    this._chatFlushP = fetch('/api/community/read', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + this.token }, body: JSON.stringify({ at }) }).then(r => { if (!r.ok) undo(); }).catch(undo);
+    this._chatFlushP = fetch('/api/community/read', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json', 'x-auth-token': this.token }, body: JSON.stringify({ at }) }).then(r => { if (!r.ok) undo(); }).catch(undo);
   },
   _chatBadges() {   // the buttons at the right edge: @N (tags + replies) above, ↓ with +N (unread) below
     const c = document.getElementById('chatMsgs'), dn = document.getElementById('cjDn'), at = document.getElementById('cjAt');
@@ -9735,7 +9752,7 @@ async _doPair() {
     this._mnCache = this._mnCache || new Map();
     let list = this._mnCache.get(q);
     if (!list) {
-      try { const d = await (await fetch('/api/community/people?q=' + encodeURIComponent(q), { headers: { 'Authorization': 'Bearer ' + this.token || '' } })).json(); list = (d && d.users) || []; this._mnCache.set(q, list); } catch (_) { return; }
+      try { const d = await (await fetch('/api/community/people?q=' + encodeURIComponent(q), { headers: { 'x-auth-token': this.token || '' } })).json(); list = (d && d.users) || []; this._mnCache.set(q, list); } catch (_) { return; }
     }
     if (!this._mn || this._mn.q !== q) return;   // typed on meanwhile
     const seen = new Set(local.map(x => x.username.toLowerCase())), me = this._chatMe().toLowerCase();
@@ -9854,7 +9871,7 @@ async _doPair() {
     const id = this._editId, ta = document.getElementById('chatIn'), text = ta.value.trim();
     if (!id) return; if (!text) { this.toast('A message cannot be empty', 'er'); return; }
     try {
-      const d = await (await fetch('/api/community/message/' + id, { method: 'PUT', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + this.token }, body: JSON.stringify({ text }) })).json();
+      const d = await (await fetch('/api/community/message/' + id, { method: 'PUT', headers: { 'Content-Type': 'application/json', 'x-auth-token': this.token }, body: JSON.stringify({ text }) })).json();
       if (!d.success) { this.toast(d.error || 'Could not edit', 'er'); return; }
       this._editId = null; ta.value = ''; ta.style.height = 'auto'; this.cancelReply();
       const box = document.getElementById('chatMsgs'); if (box) delete box.dataset.sig; this._fetchMsgs();
@@ -9909,7 +9926,7 @@ async _doPair() {
     try {
       const res = await fetch('/api/community/message', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + this.token },
+        headers: { 'Content-Type': 'application/json', 'x-auth-token': this.token },
         body: JSON.stringify({ text: text || null, image: image || null, sticker: sticker || null, replyTo: savedReply?._id || null })
       });
       const data = await res.json();
@@ -10011,7 +10028,7 @@ async _doPair() {
     if (!this.token) { this.closeM('gift'); this.openM('login'); return; }
     this._btnBusy(btn, true, 'Sending…');
     try {
-      const res = await fetch('/api/gifts/send', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + this.token }, body: JSON.stringify({ toUsername: toUser, amount: amt, message }) });
+      const res = await fetch('/api/gifts/send', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-auth-token': this.token }, body: JSON.stringify({ toUsername: toUser, amount: amt, message }) });
       const data = await res.json();
       if (data.success) {
         this.closeM('gift'); this.toast(`🎁 Sent ${amt} coin${amt>1?'s':''} to @${toUser}! Waiting for them to accept.`, 'ok');
@@ -10047,7 +10064,7 @@ async _doPair() {
 
   async _fetchGift(giftId) {
     try {
-      const res = await fetch(`/api/gifts/${giftId}`, { headers: { 'Authorization': 'Bearer ' + this.token } });
+      const res = await fetch(`/api/gifts/${giftId}`, { headers: { 'x-auth-token': this.token } });
       const data = await res.json();
       return data.success ? data : null;
     } catch { return null; }
@@ -10079,7 +10096,7 @@ async _doPair() {
 
   async respondGift(giftId, action) {
     try {
-      const res = await fetch(`/api/gifts/${giftId}/${action}`, { method: 'POST', headers: { 'Authorization': 'Bearer ' + this.token } });
+      const res = await fetch(`/api/gifts/${giftId}/${action}`, { method: 'POST', headers: { 'x-auth-token': this.token } });
       const data = await res.json();
       this.closeM('giftIncoming');
       if (data.success) {
@@ -10174,7 +10191,7 @@ async _doPair() {
   // pin to the newest are loaded in pages and put in front of the newest ones, so the list stays one unbroken run.
   async _fetchJ(url, ms) {   // GET json with a time limit and the sign-in token (null when it fails)
     const ctrl = new AbortController(), t = setTimeout(() => ctrl.abort(), ms || 15000);
-    try { return await (await fetch(url, { headers: { 'Authorization': 'Bearer ' + this.token || '' }, signal: ctrl.signal })).json(); } catch (_) { return null; } finally { clearTimeout(t); }
+    try { return await (await fetch(url, { headers: { 'x-auth-token': this.token || '' }, signal: ctrl.signal })).json(); } catch (_) { return null; } finally { clearTimeout(t); }
   },
   async _chatLoadAroundPlain(at) {
     const c = document.getElementById('chatMsgs'); if (!c || !at) return false;
@@ -10222,7 +10239,7 @@ async _doPair() {
   async adminPinMsg(msgId) {
     if (!this.token) return;
     try {
-      const res = await fetch(`/api/admin/community/pin/${msgId}`, { method: 'POST', headers: { 'Authorization': 'Bearer ' + this.token } });
+      const res = await fetch(`/api/admin/community/pin/${msgId}`, { method: 'POST', headers: { 'x-auth-token': this.token } });
       const data = await res.json();
       if (data.success) { this.toast(data.pinned ? 'Message pinned 📌' : 'Message unpinned', 'ok'); await this._fetchMsgs(); }
       else this.toast(data.error || 'Failed', 'er');
@@ -10232,7 +10249,7 @@ async _doPair() {
   async adminDelMsg(msgId) {
     if (!confirm('Delete this message?')) return;
     try {
-      const res = await fetch(`/api/admin/community/message/${msgId}`, { method: 'DELETE', headers: { 'Authorization': 'Bearer ' + this.token } });
+      const res = await fetch(`/api/admin/community/message/${msgId}`, { method: 'DELETE', headers: { 'x-auth-token': this.token } });
       const data = await res.json();
       if (data.success) { document.querySelector(`[data-id="${msgId}"]`)?.remove(); this.toast('Message deleted', 'ok'); }
       else this.toast(data.error || 'Failed', 'er');
@@ -10242,7 +10259,7 @@ async _doPair() {
   async userDelMsg(msgId) {
     if (!confirm('Delete your message?')) return;
     try {
-      const res = await fetch(`/api/community/message/${msgId}`, { method: 'DELETE', headers: { 'Authorization': 'Bearer ' + this.token } });
+      const res = await fetch(`/api/community/message/${msgId}`, { method: 'DELETE', headers: { 'x-auth-token': this.token } });
       const data = await res.json();
       if (data.success) { document.querySelector(`[data-id="${msgId}"]`)?.remove(); }
       else this.toast(data.error || 'Cannot delete', 'er');
@@ -10252,7 +10269,7 @@ async _doPair() {
   async adminClearChat() {
     if (!confirm('Clear ALL messages? This cannot be undone.')) return;
     try {
-      const res = await fetch('/api/admin/community/clearall', { method: 'DELETE', headers: { 'Authorization': 'Bearer ' + this.token } });
+      const res = await fetch('/api/admin/community/clearall', { method: 'DELETE', headers: { 'x-auth-token': this.token } });
       const data = await res.json();
       if (data.success) { this.toast('All messages cleared', 'ok'); await this._fetchMsgs(); }
       else this.toast(data.error || 'Failed', 'er');
@@ -10266,7 +10283,7 @@ async _doPair() {
     if (!bar || !this.token) return;
     if (!document.getElementById('page-admin')?.classList.contains('on')) return;
     try {
-      const r = await fetch('/api/admin/servers/alerts', { headers: { 'Authorization': 'Bearer ' + this.token } });
+      const r = await fetch('/api/admin/servers/alerts', { headers: { 'x-auth-token': this.token } });
       const d = await r.json();
       if (!d.success) return;
       const list = d.problems || [], over = d.overLimit || [];
@@ -10386,7 +10403,7 @@ async _doPair() {
     const box = document.getElementById('ratingsSummary');
     box.innerHTML = '<div class="empty"><div class="sp" style="margin:0 auto"></div></div>';
     try {
-      const res = await fetch('/api/admin/ratings', { headers: { 'Authorization': 'Bearer ' + this.token } });
+      const res = await fetch('/api/admin/ratings', { headers: { 'x-auth-token': this.token } });
       const d = await res.json();
       if (!d.success) throw new Error(d.error || 'Failed');
       if (!d.total) { box.innerHTML = '<div class="empty"><i class="fas fa-star"></i><p>No ratings yet.</p></div>'; return; }
@@ -10427,7 +10444,7 @@ async _doPair() {
   // page after a timeout, a restarting site, an older version without this route) say what happened.
   async _jfetch(url, opts = {}) {
     let res;
-    try { res = await fetch(url, { ...opts, headers: { 'Authorization': 'Bearer ' + this.token, ...(opts.headers || {}) } }); }
+    try { res = await fetch(url, { ...opts, headers: { 'x-auth-token': this.token, ...(opts.headers || {}) } }); }
     catch (_) { throw new Error('No connection to the site — check your network and try again.'); }
     const text = await res.text();
     let d = null; try { d = JSON.parse(text); } catch (_) {}
@@ -10474,7 +10491,7 @@ async _doPair() {
       box.innerHTML = '<div class="fl-empty"><div class="sp" style="margin:0 auto"></div></div>';
     }
     try {
-      const res = await fetch('/api/admin/servers/list', { headers: { 'Authorization': 'Bearer ' + this.token } });
+      const res = await fetch('/api/admin/servers/list', { headers: { 'x-auth-token': this.token } });
       const d = await res.json();
       if (!d.success) throw new Error(d.error || 'Failed');
 
@@ -10614,7 +10631,7 @@ async _doPair() {
     try {
       const res = await fetch('/api/admin/servers/add', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + this.token },
+        headers: { 'Content-Type': 'application/json', 'x-auth-token': this.token },
         body: JSON.stringify({ url, name, capacity })
       });
       const d = await res.json().catch(() => ({}));
@@ -10639,7 +10656,7 @@ async _doPair() {
     try {
       const res = await fetch('/api/admin/migrate/verify-key', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + this.token },
+        headers: { 'Content-Type': 'application/json', 'x-auth-token': this.token },
         body: JSON.stringify({ newApiKey: key })
       });
       const d = await res.json();
@@ -10671,7 +10688,7 @@ async _doPair() {
     try {
       const res = await fetch('/api/admin/migrate/transfer', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + this.token },
+        headers: { 'Content-Type': 'application/json', 'x-auth-token': this.token },
         body: JSON.stringify({ newApiKey: this._migrateVerifiedKey, appNames: apps })
       });
       const d = await res.json();
@@ -10906,7 +10923,7 @@ async _doPair() {
     if (!confirm(what + '\n\nEach server that changes restarts once; its bots reconnect by themselves.')) return;
     this.toast('Updating — this takes a moment…', 'in');
     try {
-      const res = await fetch('/api/admin/servers/bulk-capacity', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + this.token }, body: JSON.stringify({ appNames: apps, capacity, mode }) });
+      const res = await fetch('/api/admin/servers/bulk-capacity', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-auth-token': this.token }, body: JSON.stringify({ appNames: apps, capacity, mode }) });
       const d = await res.json().catch(() => ({}));
       if (!res.ok || !d.success) { this.toast(d.error || 'Could not update', 'er'); return; }
       const bits = [`${d.changed.length} changed`];
@@ -10925,7 +10942,7 @@ async _doPair() {
     if (!confirm(`Push the latest bot code to ${apps.length} app(s)?\n\nThey update a few at a time and the rest queue up automatically — you can leave this page, it keeps going. Bots stay connected; each app rebuilds and reconnects. About a minute or two per app.`)) return;
     this.toast(`Queued ${apps.length} app(s) — updating a few at a time…`, 'in');
     try {
-      const res = await fetch('/api/admin/servers/redeploy-batch', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + this.token }, body: JSON.stringify({ appNames: apps }) });
+      const res = await fetch('/api/admin/servers/redeploy-batch', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-auth-token': this.token }, body: JSON.stringify({ appNames: apps }) });
       const d = await res.json().catch(() => ({}));
       if (res.ok && d.success) this.toast(`${d.queued} updating now & queued${d.skipped ? `, ${d.skipped} skipped (already updating / not active)` : ''}. They finish on their own.`, 'ok');
       else this.toast(d.error || 'Could not start', 'er');
@@ -10952,7 +10969,7 @@ async _doPair() {
     const typed = prompt(`This will PERMANENTLY delete ${vals.length} server(s) and disconnect EVERY bot on them:\n\n${names.join('\n')}\n\nEach one is removed from Heroku (an app that is already gone is fine) AND everything saved about it is deleted from every database: its bots' backups, its saved files and the site's records of those bots. They go 3 at a time in the background.\n\nType DELETE (in capitals) to confirm.`);
     if (typed !== 'DELETE') { if (typed !== null) this.toast('Cancelled — you must type DELETE exactly', 'in'); return; }
     try {
-      const res = await fetch('/api/admin/servers/delete-queue', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + this.token }, body: JSON.stringify({ items: vals }) });
+      const res = await fetch('/api/admin/servers/delete-queue', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-auth-token': this.token }, body: JSON.stringify({ items: vals }) });
       const d = await res.json().catch(() => ({}));
       if (!res.ok || d.success === false) this.toast(d.error || 'Could not queue the deletion', 'er');
       else this.toast(`${d.queued} server(s) queued — deleted 3 at a time, together with their data in every database, even if you leave this page`, 'ok');
@@ -10963,7 +10980,7 @@ async _doPair() {
   async adminRedeployFleetServer(appName) {
     if (!confirm(`Push the latest bot code to "${this._srvName(appName)}"?\n\nBots already paired on it are NOT deleted — the app rebuilds and restarts, and every session reconnects automatically from the database, same as any normal restart. Takes a minute or two.`)) return;
     try {
-      const res = await fetch(`/api/admin/servers/${encodeURIComponent(appName)}/redeploy`, { method: 'POST', headers: { 'Authorization': 'Bearer ' + this.token } });
+      const res = await fetch(`/api/admin/servers/${encodeURIComponent(appName)}/redeploy`, { method: 'POST', headers: { 'x-auth-token': this.token } });
       const d = await res.json();
       if (!d.success) { this.toast(d.error || 'Failed', 'er'); return; }
       this.toast('Redeploying — bots stay connected, this can take a minute or two', 'ok');
@@ -10980,7 +10997,7 @@ async _doPair() {
     try {
       const res = await fetch(`/api/admin/servers/${encodeURIComponent(appName)}/capacity`, {
         method: 'PATCH',
-        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + this.token },
+        headers: { 'Content-Type': 'application/json', 'x-auth-token': this.token },
         body: JSON.stringify({ capacity })
       });
       const d = await res.json();
@@ -11001,7 +11018,7 @@ async _doPair() {
     try {
       const res = await fetch(`/api/admin/servers/${encodeURIComponent(appName)}/premium-only`, {
         method: 'PATCH',
-        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + this.token },
+        headers: { 'Content-Type': 'application/json', 'x-auth-token': this.token },
         body: JSON.stringify({ premiumOnly: makePremium })
       });
       const d = await res.json();
@@ -11019,7 +11036,7 @@ async _doPair() {
     try {
       const res = await fetch(`/api/admin/servers/${encodeURIComponent(appName)}/admin-only`, {
         method: 'PATCH',
-        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + this.token },
+        headers: { 'Content-Type': 'application/json', 'x-auth-token': this.token },
         body: JSON.stringify({ adminOnly: makeAdminOnly })
       });
       const d = await res.json();
@@ -11037,7 +11054,7 @@ async _doPair() {
     sel.innerHTML = '<option value="">Loading…</option>';
     this.openM('adminPair');
     try {
-      const res = await fetch('/api/admin/servers/list', { headers: { 'Authorization': 'Bearer ' + this.token } });
+      const res = await fetch('/api/admin/servers/list', { headers: { 'x-auth-token': this.token } });
       const d = await res.json();
       this._fleetServers = d.servers || this._fleetServers;
       const servers = this._sortServers((d.servers || []).filter(s => s.status === 'active'), 'old');
@@ -11060,7 +11077,7 @@ async _doPair() {
     try {
       const res = await fetch('/api/admin/pair', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + this.token },
+        headers: { 'Content-Type': 'application/json', 'x-auth-token': this.token },
         body: JSON.stringify({ phoneNumber, appName })
       });
       const d = await res.json();
@@ -11087,7 +11104,7 @@ async _doPair() {
     const msg = `Remove this server from the KING MD panel? This does not delete the external engine or its WhatsApp sessions.`;
     if (!confirm(msg)) return;
     try {
-      const res = await fetch(this._fleetDeleteUrl(val), { method: 'DELETE', headers: { 'Authorization': 'Bearer ' + this.token } });
+      const res = await fetch(this._fleetDeleteUrl(val), { method: 'DELETE', headers: { 'x-auth-token': this.token } });
       const d = await res.json();
       if (!d.success) { this.toast(d.error || 'Failed', 'er'); return; }
       this.toast('Deleting — it goes in the background, with its data', 'ok');
@@ -11101,9 +11118,9 @@ async _doPair() {
   async adminLoadPageStatus() {
     const list = document.getElementById('pageToggleList');
     try {
-      const res = await fetch('/api/pages/status');
+      const res = await fetch('/api/pages/status', { headers: { 'x-auth-token': this.token } });
       const data = await res.json();
-      if (!data.success) throw new Error();
+      if (!res.ok || !data.success) throw new Error(data.error || 'Could not load page status');
       list.innerHTML = Object.entries(this._pageLabels).map(([key, label]) => {
         const on = data.pages[key] !== false;
         return `<div class="page-toggle-row">
@@ -11116,7 +11133,7 @@ async _doPair() {
 
   async adminTogglePage(key) {
     try {
-      const res = await fetch('/api/admin/pages/toggle', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + this.token }, body: JSON.stringify({ page: key }) });
+      const res = await fetch('/api/admin/pages/toggle', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-auth-token': this.token }, body: JSON.stringify({ page: key }) });
       const data = await res.json();
       if (data.success) this.toast(`${this._pageLabels[key]} is now ${data.enabled ? 'live' : 'under maintenance'}`, 'ok');
       else this.toast(data.error || 'Failed', 'er');
@@ -11144,7 +11161,7 @@ async _doPair() {
 
   async adminToggleMaintenance() {
     try {
-      const res = await fetch('/api/admin/maintenance/toggle', { method: 'POST', headers: { 'Authorization': 'Bearer ' + this.token } });
+      const res = await fetch('/api/admin/maintenance/toggle', { method: 'POST', headers: { 'x-auth-token': this.token } });
       const data = await res.json();
       if (data.success) this.toast(`Site is now ${data.maintenanceMode ? 'DOWN for maintenance' : 'LIVE'}`, data.maintenanceMode ? 'er' : 'ok');
       else this.toast(data.error || 'Failed', 'er');
@@ -11196,7 +11213,7 @@ async _doPair() {
   async adminToggleAppCfg(key) {
     const next = !(this._appCfg && this._appCfg[key]);
     try {
-      const d = await (await fetch('/api/admin/app-config', { method: 'POST', headers: { 'Authorization': 'Bearer ' + this.token, 'Content-Type': 'application/json' }, body: JSON.stringify({ [key]: next }) })).json();
+      const d = await (await fetch('/api/admin/app-config', { method: 'POST', headers: { 'x-auth-token': this.token, 'Content-Type': 'application/json' }, body: JSON.stringify({ [key]: next }) })).json();
       if (d.success) this.toast(`${key === 'disabled' ? 'Disable app' : 'Use site for app'} is now ${next ? 'ON' : 'OFF'}`, next ? 'er' : 'ok');
       else this.toast(d.error || 'Failed', 'er');
     } catch { this.toast('Network error', 'er'); }
@@ -11204,7 +11221,7 @@ async _doPair() {
   },
   async adminToggleAd(kind) {
     try {
-      const d = await (await fetch(`/api/admin/ads/${kind}/toggle`, { method: 'POST', headers: { 'Authorization': 'Bearer ' + this.token } })).json();
+      const d = await (await fetch(`/api/admin/ads/${kind}/toggle`, { method: 'POST', headers: { 'x-auth-token': this.token } })).json();
       if (d.success) this.toast(`${this._AD_LABELS[kind][0]} is now ${d.ads[kind] ? 'ON' : 'OFF'}`, d.ads[kind] ? 'ok' : 'in');
       else this.toast(d.error || 'Failed', 'er');
     } catch { this.toast('Network error', 'er'); }
@@ -11213,7 +11230,7 @@ async _doPair() {
 
   async adminTogglePayments() {
     try {
-      const data = await (await fetch('/api/admin/payments/toggle', { method: 'POST', headers: { 'Authorization': 'Bearer ' + this.token } })).json();
+      const data = await (await fetch('/api/admin/payments/toggle', { method: 'POST', headers: { 'x-auth-token': this.token } })).json();
       if (data.success) this.toast(`Payments are now ${data.paymentsOff ? 'OFF' : 'on'}`, data.paymentsOff ? 'er' : 'ok');
       else this.toast(data.error || 'Failed', 'er');
     } catch { this.toast('Network error', 'er'); }
@@ -11244,7 +11261,7 @@ async _doPair() {
     if (!Number.isFinite(value) || value < 1 || value > 50) { this.toast('Enter a number between 1 and 50', 'er'); return; }
     try {
       const res = await fetch('/api/admin/settings/default-bot-spaces', {
-        method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + this.token },
+        method: 'POST', headers: { 'Content-Type': 'application/json', 'x-auth-token': this.token },
         body: JSON.stringify({ value, applyToExisting })
       });
       const data = await res.json();
@@ -11297,14 +11314,14 @@ async _doPair() {
     const box = document.getElementById('amBody'); if (!box) return;
     box.innerHTML = '<div class="sp" style="margin:1rem auto"></div>';
     try {
-      const d = await this._jfetch('/api/admin/servers/list', { headers: { 'Authorization': 'Bearer ' + this.token } });
+      const d = await this._jfetch('/api/admin/servers/list', { headers: { 'x-auth-token': this.token } });
       const servers = (d.servers || []).filter(x => x.status === 'active' && x.appName);
       const accounts = d.herokuAccounts || [];
       const prev = this._am || {};
       const from = (prev.from && accounts.some(a => a.n === prev.from && a.servers > 0)) ? prev.from : ((accounts.find(a => a.servers > 0) || {}).n || null);
       this._am = { servers, accounts, from, sel: new Set(), filter: 'all' };
       this._amRender();
-      const st = await this._jfetch('/api/admin/servers/move-account/status', { headers: { 'Authorization': 'Bearer ' + this.token } });
+      const st = await this._jfetch('/api/admin/servers/move-account/status', { headers: { 'x-auth-token': this.token } });
       if (st.job && st.job.running) this._amPoll();
     } catch (e) { box.innerHTML = `<div style="color:var(--er);font-size:.8rem">${this._esc(e.message || 'Could not load')}</div>`; }
   },
@@ -11358,7 +11375,7 @@ async _doPair() {
     const tick = async () => {
       const box = document.getElementById('amProg');
       try {
-        const d = await this._jfetch('/api/admin/servers/move-account/status', { headers: { 'Authorization': 'Bearer ' + this.token } });
+        const d = await this._jfetch('/api/admin/servers/move-account/status', { headers: { 'x-auth-token': this.token } });
         const j = d.job || {};
         if (box) {
           if (j.running) box.innerHTML = `<i class="fas fa-circle-notch fa-spin"></i> Moving… <b>${j.done} of ${j.total}</b> done${(j.current || []).length ? ' · now: ' + this._esc(j.current.join(', ')) : ''}`;
@@ -11379,7 +11396,7 @@ async _doPair() {
   async adminLoadFreeLimits() {
     const row = document.getElementById('freeLimitsRow'); if (!row) return;
     try {
-      const d = await this._jfetch('/api/admin/free-limits', { headers: { 'Authorization': 'Bearer ' + this.token } });
+      const d = await this._jfetch('/api/admin/free-limits', { headers: { 'x-auth-token': this.token } });
       row.innerHTML = `<div style="display:flex;gap:.7rem;flex-wrap:wrap;align-items:flex-end">
         <label style="display:flex;flex-direction:column;gap:.25rem;font-size:.76rem;color:var(--t2)">Channel Reacts / day<input id="flReact" type="number" min="0" max="${d.max}" value="${d.react}" class="fi" style="width:110px;padding:.35rem .5rem"></label>
         <label style="display:flex;flex-direction:column;gap:.25rem;font-size:.76rem;color:var(--t2)">Poll Votes / day<input id="flVote" type="number" min="0" max="${d.max}" value="${d.vote}" class="fi" style="width:110px;padding:.35rem .5rem"></label>
@@ -11390,7 +11407,7 @@ async _doPair() {
     const react = parseInt(document.getElementById('flReact').value, 10), vote = parseInt(document.getElementById('flVote').value, 10);
     if (!Number.isInteger(react) || !Number.isInteger(vote) || react < 0 || vote < 0 || react > 50 || vote > 50) { this.toast('Type whole numbers from 0 to 50', 'er'); return; }
     try {
-      const d = await this._jfetch('/api/admin/free-limits', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + this.token }, body: JSON.stringify({ react, vote }) });
+      const d = await this._jfetch('/api/admin/free-limits', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-auth-token': this.token }, body: JSON.stringify({ react, vote }) });
       this.toast(`Free accounts now get ${d.react} react${d.react === 1 ? '' : 's'} and ${d.vote} poll vote${d.vote === 1 ? '' : 's'} a day`, 'ok');
     } catch (e) { this.toast(e.message || 'Failed', 'er'); }
     this.adminLoadFreeLimits();
@@ -11398,8 +11415,9 @@ async _doPair() {
 
   async adminLoadSettings() {
     try {
-      const res = await fetch('/api/community/status', { headers: { 'Authorization': 'Bearer ' + this.token } });
+      const res = await fetch('/api/community/status', { headers: { 'x-auth-token': this.token } });
       const data = await res.json();
+      if (!res.ok || data.success === false) throw new Error(data.error || 'Could not load community settings');
       this.adminSettings = data;
       this._updateChatToggles(data);
     } catch {}
@@ -11416,7 +11434,7 @@ async _doPair() {
     for (const [id, cfg] of Object.entries(toggles)) {
       const el = document.getElementById(id);
       if (!el) continue;
-      const alias = { enabled: 'communityEnabled', locked: 'communityLocked' }; const on = !!(s[cfg.key] ?? s[alias[cfg.key]]);
+      const on = !!s[cfg.key];
       el.classList.toggle('active', on);
       if (cfg.danger) el.classList.toggle('danger', on);
       document.getElementById(`${id}-txt`).textContent = cfg.txt[on ? 1 : 0];
@@ -11425,16 +11443,16 @@ async _doPair() {
 
   async adminToggle(key) {
     if (!this.token) { this.toast('Please log in as admin', 'er'); return; }
+    if (!this.adminSettings) await this.adminLoadSettings();
     const keyMap = { communityEnabled: 'enabled', communityLocked: 'locked', lockedAdminOnly: 'lockedAdminOnly', giftEnabled: 'giftEnabled', lockWithGift: 'lockWithGift' };
     const settingKey = keyMap[key];
-    if (settingKey && (!this.adminSettings || typeof this.adminSettings[settingKey] !== 'boolean')) await this.adminLoadSettings();
     if (!settingKey || !this.adminSettings || typeof this.adminSettings[settingKey] !== 'boolean') {
       this.toast('Could not load community settings. Refresh and try again.', 'er'); return;
     }
     const current = this.adminSettings[settingKey];
     const update = {}; update[key] = !current;
     try {
-      const res = await fetch('/api/admin/community/settings', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + this.token }, body: JSON.stringify(update) });
+      const res = await fetch('/api/admin/community/settings', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-auth-token': this.token }, body: JSON.stringify(update) });
       const data = await res.json();
       if (res.ok && data.success && data.settings) {
         const s = { enabled: data.settings.communityEnabled, locked: data.settings.communityLocked, lockedAdminOnly: data.settings.lockedAdminOnly, giftEnabled: data.settings.giftEnabled, lockWithGift: data.settings.lockWithGift };
@@ -11449,7 +11467,7 @@ async _doPair() {
     const tbody = document.getElementById('usersTable');
     tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;padding:1.5rem"><div class="sp" style="margin:0 auto"></div></td></tr>';
     try {
-      const res = await fetch(`/api/admin/users${search ? `?search=${encodeURIComponent(search)}` : ''}`, { headers: { 'Authorization': 'Bearer ' + this.token } });
+      const res = await fetch(`/api/admin/users${search ? `?search=${encodeURIComponent(search)}` : ''}`, { headers: { 'x-auth-token': this.token } });
       const data = await res.json();
       if (!data.success) { this.toast(data.error || 'Failed', 'er'); return; }
       document.getElementById('userCount').textContent = `(${data.total})`;
@@ -11472,7 +11490,7 @@ async _doPair() {
   async adminAction(action, userId) {
     if (!this.token) return;
     try {
-      const res = await fetch(`/api/admin/users/${userId}/${action}`, { method: 'POST', headers: { 'Authorization': 'Bearer ' + this.token } });
+      const res = await fetch(`/api/admin/users/${userId}/${action}`, { method: 'POST', headers: { 'x-auth-token': this.token } });
       const data = await res.json();
       if (data.success) { this.toast(`Done!`, 'ok'); this.adminLoadUsers(); }
       else this.toast(data.error || 'Failed', 'er');
@@ -11491,7 +11509,7 @@ async _doPair() {
     const spaces = parseInt(document.getElementById('addSpacesNum').value);
     if (!spaces || spaces < 1) { this.toast('Enter valid number', 'er'); return; }
     try {
-      const res = await fetch(`/api/admin/users/${userId}/addspaces`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + this.token }, body: JSON.stringify({ spaces }) });
+      const res = await fetch(`/api/admin/users/${userId}/addspaces`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-auth-token': this.token }, body: JSON.stringify({ spaces }) });
       const data = await res.json();
       if (data.success) { this.toast(`+${spaces} spaces added! Total: ${data.botSpaces}`, 'ok'); this.closeM('addSpaces'); this.adminLoadUsers(); }
       else this.toast(data.error || 'Failed', 'er');
@@ -11511,7 +11529,7 @@ async _doPair() {
   async adminInitLogs(orderOnly) {
     const sel = document.getElementById('logServer');
     try {
-      const r = await fetch('/api/admin/servers/list', { headers: { 'Authorization': 'Bearer ' + this.token } });
+      const r = await fetch('/api/admin/servers/list', { headers: { 'x-auth-token': this.token } });
       const d = await r.json();
       const keep = sel.value;
       this._fleetServers = d.servers || this._fleetServers;
@@ -11534,7 +11552,7 @@ async _doPair() {
     btn.disabled = true; box.textContent = 'Loading…';
     try {
       const router = document.getElementById('logRouter')?.checked ? '&router=1' : '';
-      const r = await fetch(`/api/admin/servers/${encodeURIComponent(app)}/logs?lines=${lines}${router}`, { headers: { 'Authorization': 'Bearer ' + this.token } });
+      const r = await fetch(`/api/admin/servers/${encodeURIComponent(app)}/logs?lines=${lines}${router}`, { headers: { 'x-auth-token': this.token } });
       const d = await r.json();
       if (!d.success) { this._logText = ''; box.textContent = d.error || 'Failed'; return; }
       this._logText = d.logs || '';
@@ -11554,7 +11572,7 @@ async _doPair() {
     if (!app || !box) return;
     box.innerHTML = '<div style="font-size:.78rem;color:var(--t2)">Loading charts…</div>';
     try {
-      const r = await fetch(`/api/admin/servers/${encodeURIComponent(app)}/metrics`, { headers: { 'Authorization': 'Bearer ' + this.token } });
+      const r = await fetch(`/api/admin/servers/${encodeURIComponent(app)}/metrics`, { headers: { 'x-auth-token': this.token } });
       const d = await r.json();
       if (!d.success) { box.innerHTML = `<div style="font-size:.78rem;color:var(--t2)"><i class="fas fa-chart-line"></i> ${this._esc(d.error || 'Charts unavailable')}</div>`; return; }
       this._renderMetrics(box, d);
@@ -11631,7 +11649,7 @@ async _doPair() {
     const box = document.getElementById('freezeList');
     if (!box) return;
     try {
-      const r = await fetch('/api/admin/freezes', { headers: { 'Authorization': 'Bearer ' + this.token } });
+      const r = await fetch('/api/admin/freezes', { headers: { 'x-auth-token': this.token } });
       const d = await r.json();
       if (!d.success) { box.innerHTML = `<div class="empty"><p>${this._esc(d.error || 'Failed')}</p></div>`; return; }
       const cnt = document.getElementById('freezeCount'); if (cnt) cnt.textContent = d.freezes.length ? `(${d.freezes.length})` : '';
@@ -11650,13 +11668,13 @@ async _doPair() {
     if (!number) { this.toast('Enter the number to put on hold', 'er'); return; }
     btn.disabled = true;
     try {
-      const r = await fetch('/api/admin/freezes', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + this.token }, body: JSON.stringify({ number, reason }) });
+      const r = await fetch('/api/admin/freezes', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-auth-token': this.token }, body: JSON.stringify({ number, reason }) });
       const d = await r.json();
       if (!d.success) { this.toast(d.error || 'Failed', 'er'); return; }
       let note = `+${number} put on hold`;
       if (alsoDelete) {
         try {
-          const dr = await fetch('/session/' + number, { method: 'DELETE', headers: { 'Authorization': 'Bearer ' + this.token } });
+          const dr = await fetch('/session/' + number, { method: 'DELETE', headers: { 'x-auth-token': this.token } });
           const dd = await dr.json().catch(() => ({}));
           note += dd.success === false ? ' (its bot could not be deleted)' : ' and its bot deleted';
         } catch { note += ' (its bot could not be deleted)'; }
@@ -11670,7 +11688,7 @@ async _doPair() {
   async adminUnfreeze(number) {
     if (!confirm('Release +' + number + '? They will be able to deploy a bot again.')) return;
     try {
-      const r = await fetch('/api/admin/freezes/' + encodeURIComponent(number), { method: 'DELETE', headers: { 'Authorization': 'Bearer ' + this.token } });
+      const r = await fetch('/api/admin/freezes/' + encodeURIComponent(number), { method: 'DELETE', headers: { 'x-auth-token': this.token } });
       const d = await r.json();
       this.toast(d.success ? `+${number} released` : (d.error || 'Failed'), d.success ? 'ok' : 'er');
       this.adminLoadFreezes();
@@ -11680,7 +11698,7 @@ async _doPair() {
     const box = document.getElementById('premSummary');
     if (!box) return;
     try {
-      const r = await fetch('/api/admin/premium', { headers: { 'Authorization': 'Bearer ' + this.token } });
+      const r = await fetch('/api/admin/premium', { headers: { 'x-auth-token': this.token } });
       const d = await r.json();
       if (!d.success) { box.innerHTML = `<div class="empty"><p>${this._esc(d.error || 'Failed')}</p></div>`; return; }
       this._premData = d;
@@ -11740,7 +11758,7 @@ async _doPair() {
     const r0 = this._premRenew; if (!r0) return;
     const btn = document.getElementById('premRenewBtn'); this._btnBusy(btn, true, 'Saving…');
     try {
-      const r = await fetch('/api/admin/premium/grant', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + this.token }, body: JSON.stringify({ number: r0.number, amount: 1, unit: r0.unit }) });
+      const r = await fetch('/api/admin/premium/grant', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-auth-token': this.token }, body: JSON.stringify({ number: r0.number, amount: 1, unit: r0.unit }) });
       const d = await r.json();
       if (d.success) { this.closeM('premRenew'); this.toast(`+${r0.number} is premium until ${new Date(d.until).toLocaleDateString()}`, 'ok'); this.adminLoadPremium(); }
       else this.toast(d.error || 'Failed', 'er');
@@ -11756,7 +11774,7 @@ async _doPair() {
     if (!number) { this.toast('Enter the bot number', 'er'); return; }
     btn.disabled = true;
     try {
-      const r = await fetch('/api/admin/premium/grant', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + this.token }, body: JSON.stringify({ number, amount, unit }) });
+      const r = await fetch('/api/admin/premium/grant', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-auth-token': this.token }, body: JSON.stringify({ number, amount, unit }) });
       const d = await r.json();
       out.style.display = 'block';
       if (!d.success) { out.className = 'cr-result er'; out.innerHTML = `<i class="fas fa-exclamation-triangle"></i> ${this._esc(d.error || 'Failed')}`; return; }
@@ -11784,7 +11802,7 @@ async _doPair() {
     if (!confirm(`Move Premium from +${r0.number} to +${to}?\n\n+${r0.number} stops being premium now.`)) return;
     const btn = document.getElementById('premReplaceBtn'); this._btnBusy(btn, true, 'Replacing…');
     try {
-      const r = await fetch('/api/admin/premium/replace', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + this.token }, body: JSON.stringify({ from: r0.number, to }) });
+      const r = await fetch('/api/admin/premium/replace', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-auth-token': this.token }, body: JSON.stringify({ from: r0.number, to }) });
       const d = await r.json();
       if (d.success) {
         this.closeM('premReplace');
@@ -11797,7 +11815,7 @@ async _doPair() {
   async adminRevokePremium(number) {
     if (!confirm(`Remove Premium from +${number}?\n\nIt becomes a free bot right away. Its premium settings stay saved for 7 days, so you can renew it and everything continues.`)) return;
     try {
-      const r = await fetch('/api/admin/premium/revoke', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + this.token }, body: JSON.stringify({ number }) });
+      const r = await fetch('/api/admin/premium/revoke', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-auth-token': this.token }, body: JSON.stringify({ number }) });
       const d = await r.json();
       if (d.success) { this.toast('Premium removed', 'ok'); this.adminLoadPremium(); }
       else this.toast(d.error || 'Failed', 'er');
@@ -11816,7 +11834,7 @@ async _doPair() {
     const amount = parseInt(document.getElementById('grantProWeeks').value, 10) || 1;
     const unit = document.getElementById('grantProUnit').value;
     try {
-      const res = await fetch(`/api/admin/users/${userId}/pro`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + this.token }, body: JSON.stringify({ amount, unit }) });
+      const res = await fetch(`/api/admin/users/${userId}/pro`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-auth-token': this.token }, body: JSON.stringify({ amount, unit }) });
       const data = await res.json();
       if (data.success) { this.toast(`Premium granted — ${data.pushed}/${data.bots} bot(s) updated now${data.pushed < data.bots ? ', the rest within the hour' : ''}`, 'ok'); this.closeM('grantPro'); this.adminLoadUsers(); }
       else this.toast(data.error || 'Failed', 'er');
@@ -11825,7 +11843,7 @@ async _doPair() {
   async adminRevokePro(userId) {
     if (!confirm('Revoke this user\'s Premium (account and all their bots)?')) return;
     try {
-      const res = await fetch(`/api/admin/users/${userId}/pro/revoke`, { method: 'POST', headers: { 'Authorization': 'Bearer ' + this.token } });
+      const res = await fetch(`/api/admin/users/${userId}/pro/revoke`, { method: 'POST', headers: { 'x-auth-token': this.token } });
       const data = await res.json();
       if (data.success) { this.toast('Plan revoked', 'ok'); this.adminLoadUsers(); }
       else this.toast(data.error || 'Failed', 'er');
@@ -11836,7 +11854,7 @@ async _doPair() {
   async adminDeleteUser(userId, username) {
     if (!confirm(`Permanently delete @${username}? This cannot be undone.`)) return;
     try {
-      const res = await fetch(`/api/admin/users/${userId}`, { method: 'DELETE', headers: { 'Authorization': 'Bearer ' + this.token } });
+      const res = await fetch(`/api/admin/users/${userId}`, { method: 'DELETE', headers: { 'x-auth-token': this.token } });
       const data = await res.json();
       if (data.success) { this.toast(`@${username} deleted`, 'ok'); this.adminLoadUsers(); }
       else this.toast(data.error || 'Failed', 'er');
@@ -11853,27 +11871,21 @@ async _doPair() {
     const userId = document.getElementById('chatfreezeUserId').value;
     const reason = document.getElementById('chatfreezeReason').value.trim();
     try {
-      const res = await fetch(`/api/admin/users/${userId}/chatfreeze`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + this.token }, body: JSON.stringify({ reason: reason || null }) });
+      const res = await fetch(`/api/admin/users/${userId}/chatfreeze`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-auth-token': this.token }, body: JSON.stringify({ reason: reason || null }) });
       const data = await res.json();
       if (data.success) { this.toast(`User chat access ${data.chatBanned?'put on hold':'restored'}`, 'ok'); this.closeM('chatfreeze'); this.adminLoadUsers(); }
       else this.toast(data.error || 'Failed', 'er');
     } catch { this.toast('Error', 'er'); }
   },
 
-  async adminCreateTask() {
-    const title=(document.getElementById('adminTaskTitle')?.value||'').trim(), reward=Number(document.getElementById('adminTaskReward')?.value||0);
-    if(!title){this.toast('Enter a task title','er');return;}
-    try{const r=await fetch('/api/admin/tasks/create',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+this.token},body:JSON.stringify({title,reward})});const d=await r.json();if(!r.ok||!d.success)throw new Error(d.error||'Could not create task');document.getElementById('adminTaskTitle').value='';document.getElementById('adminTaskReward').value='';this.toast('Task created','ok');}catch(e){this.toast(e.message||'Could not create task','er');}
-  },
-
   async adminLoadCodes() {
     try {
-      const res = await fetch('/api/admin/redeem/list', { headers: { 'Authorization': 'Bearer ' + this.token } });
+      const res = await fetch('/api/admin/redeemcodes', { headers: { 'x-auth-token': this.token } });
       const data = await res.json();
       const el = document.getElementById('codesList');
       if (!data.codes?.length) { el.innerHTML = '<div class="empty"><i class="fas fa-ticket-alt"></i><p>No codes yet. Create one!</p></div>'; return; }
       el.innerHTML = '<div style="overflow-x:auto"><table class="tbl"><thead><tr><th>Code</th><th>Type</th><th>Value</th><th>Uses</th><th>Expires</th><th>Action</th></tr></thead><tbody>' +
-        data.codes.map(c => `<tr><td style="font-family:'JetBrains Mono',monospace;font-weight:700;color:var(--p)">${c.code}</td><td>${({coins:'Coins',pro:'Premium',bot_space:'Bot Space',referral:'Referral',verification:'Verification'})[c.type] || this._esc(c.type || 'Reward')}</td><td>+${c.coins || c.value || c.premiumDays || 0}</td><td>${c.usedCount || 0}/${c.maxUses || 1}</td><td>${c.permanent?'<span class="badge b-g">Permanent</span>':c.expiresAt?new Date(c.expiresAt).toLocaleDateString():'–'}</td><td><button class="btn bdr" style="padding:.25rem .55rem;font-size:.72rem" onclick="A.deleteCode('${c.code}')"><i class="fas fa-trash"></i></button></td></tr>`).join('') +
+        data.codes.map(c => `<tr><td style="font-family:'JetBrains Mono',monospace;font-weight:700;color:var(--p)">${c.code}</td><td>${c.type==='bot_space'?'Bot Space':'Referral'}</td><td>+${c.value}</td><td>${c.usedCount}/${c.maxUses}</td><td>${c.permanent?'<span class="badge b-g">Permanent</span>':c.expiresAt?new Date(c.expiresAt).toLocaleDateString():'–'}</td><td><button class="btn bdr" style="padding:.25rem .55rem;font-size:.72rem" onclick="A.deleteCode('${c.code}')"><i class="fas fa-trash"></i></button></td></tr>`).join('') +
         '</tbody></table></div>';
     } catch {}
   },
@@ -11894,11 +11906,7 @@ async _doPair() {
     const planKey = document.getElementById('codePlanKey').value;
     if (!value || !maxUses) { this.toast('Fill required fields', 'er'); return; }
     try {
-      const payload = type === 'coins' || type === 'pro'
-        ? { code: custom || undefined, coins: type === 'coins' ? parseInt(value, 10) : 0, premiumDays: type === 'pro' ? parseInt(value, 10) * 30 : 0, maxUses: parseInt(maxUses, 10) }
-        : { type, value: parseInt(value, 10), maxUses: parseInt(maxUses, 10), expiresInDays: expiry ? parseInt(expiry, 10) : null, customCode: custom || null, planKey: type === 'pro' ? planKey : undefined };
-      const endpoint = type === 'coins' || type === 'pro' ? '/api/admin/redeem/create' : '/api/admin/redeemcodes/create';
-      const res = await fetch(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + this.token }, body: JSON.stringify(payload) });
+      const res = await fetch('/api/admin/redeemcodes/create', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-auth-token': this.token }, body: JSON.stringify({ type, value: parseInt(value), maxUses: parseInt(maxUses), expiresInDays: expiry ? parseInt(expiry) : null, customCode: custom || null, planKey: type === 'pro' ? planKey : undefined }) });
       const data = await res.json();
       if (data.success) { this.toast(`Code created: ${data.code.code}`, 'ok'); this.closeM('createCode'); this.adminLoadCodes(); document.getElementById('codeValue').value = ''; document.getElementById('codeMaxUses').value = ''; document.getElementById('codeExpiry').value = ''; document.getElementById('codeCustom').value = ''; }
       else this.toast(data.error || 'Failed', 'er');
@@ -11908,7 +11916,7 @@ async _doPair() {
   async deleteCode(code) {
     if (!confirm(`Delete code ${code}?`)) return;
     try {
-      const res = await fetch(`/api/admin/redeemcodes/${code}`, { method: 'DELETE', headers: { 'Authorization': 'Bearer ' + this.token } });
+      const res = await fetch(`/api/admin/redeemcodes/${code}`, { method: 'DELETE', headers: { 'x-auth-token': this.token } });
       const data = await res.json();
       if (data.success) { this.toast('Code deleted', 'ok'); this.adminLoadCodes(); }
       else this.toast(data.error || 'Failed', 'er');
@@ -11942,7 +11950,7 @@ async _doPair() {
     const box = document.getElementById('sessionsList');
     box.innerHTML = '<div style="text-align:center;padding:1.5rem"><div class="sp" style="margin:0 auto"></div></div>';
     try {
-      const res = await fetch('/sessions', { headers: { 'Authorization': 'Bearer ' + this.token } });
+      const res = await fetch('/sessions', { headers: { 'x-auth-token': this.token } });
       const data = await res.json();
       this._allSessions = data.sessions || [];
       this.filterSessions(document.getElementById('sessSearch')?.value || '');
@@ -12071,10 +12079,39 @@ async _doPair() {
     const box = document.getElementById('dbsAllBody'); if (!box) return;
     box.innerHTML = '<div class="empty"><div class="sp" style="margin:0 auto"></div></div>';
     try {
-      const d = await this._jfetch('/api/admin/databases');
-      if (!d || !d.success) throw new Error((d && d.error) || 'Could not load database counts');
-      const rows = Array.isArray(d.databases) ? d.databases : [];
-      box.innerHTML = rows.length ? rows.map(r => `<div style="display:flex;align-items:center;justify-content:space-between;gap:.8rem;padding:.8rem;border:1px solid var(--bd);border-radius:10px;margin-bottom:.55rem"><span><i class="fas fa-database" style="color:var(--p);margin-right:.45rem"></i><b>${this._esc(r.name)}</b></span><b style="font-variant-numeric:tabular-nums">${Number(r.count || 0).toLocaleString()} records</b></div>`).join('') : '<div class="empty"><p>No database records yet.</p></div>';
+      const d = await this._jfetch('/api/admin/db/all');
+      this._moveFill(d.rows);
+      const MB = 1048576, fmt = b => (b / MB).toFixed(1);
+      const ago = t => { if (!t) return '—'; const sec = Math.max(0, Math.round((Date.now() - new Date(t).getTime()) / 1000)); return sec < 60 ? `${sec}s ago` : sec < 3600 ? `${Math.round(sec / 60)} min ago` : sec < 172800 ? `${Math.round(sec / 3600)} h ago` : `${Math.round(sec / 86400)} days ago`; };
+      const col = p => p >= 90 ? 'var(--er, #ef4444)' : p >= 70 ? '#f59e0b' : 'var(--ok, #22c55e)';
+      const badge = { taking: ['Taking new bots', 'var(--ok, #22c55e)'], waiting: ['Next in line', 'var(--t2)'], full: [`Full (${d.maxBots} bots)`, '#f59e0b'], down: ['Not reachable', 'var(--er, #ef4444)'], ok: ['Site & older bots', 'var(--t2)'], almost: ['Almost full', 'var(--er, #ef4444)'] };
+      const next = (d.rows || []).find(r => r.key === d.nextKey);
+      let banner = '';
+      if (d.allFull) banner = `<div style="padding:.7rem;border-radius:10px;border:1px solid var(--er,#ef4444);background:rgba(239,68,68,.08);font-size:.8rem;line-height:1.5;margin-bottom:.8rem"><i class="fas fa-triangle-exclamation"></i> <b>All databases have reached ${d.maxBots} bots.</b> New users cannot deploy a bot until you add a sessions database: set <code>${this._esc(d.addHint)}</code> and redeploy.</div>`;
+      else if (d.usingMain) banner = `<div style="padding:.7rem;border-radius:10px;border:1px solid #f59e0b;background:rgba(245,158,11,.08);font-size:.8rem;line-height:1.5;margin-bottom:.8rem"><i class="fas fa-triangle-exclamation"></i> <b>All sessions databases have reached ${d.maxBots} bots.</b> New bots are now saved in the main database. Add a sessions database soon: set <code>${this._esc(d.addHint)}</code> and redeploy.</div>`;
+      else if (next) banner = `<div style="padding:.65rem .75rem;border-radius:10px;border:1px solid var(--bd);background:var(--bgg);font-size:.8rem;margin-bottom:.8rem;display:flex;align-items:center;justify-content:space-between;gap:.6rem;flex-wrap:wrap"><span><i class="fas fa-arrow-right" style="color:var(--wa)"></i> New bots are saved in <b>${this._esc(next.label)}</b> <span style="color:var(--t2)">· ${d.chosen ? 'chosen by you' : 'automatic'}</span></span>${d.chosen ? `<button class="btn bs" style="padding:.3rem .65rem;font-size:.74rem" onclick="A.adminSetActiveDb(null)"><i class="fas fa-wand-magic-sparkles"></i> Back to automatic</button>` : ''}</div>`;
+      box.innerHTML = banner + (d.rows || []).map(r => {
+        const b = badge[r.almost && r.state !== 'full' ? 'almost' : r.state] || ['', 'var(--t2)'];
+        const pct = r.percent == null ? 0 : r.percent;
+        const bar = r.connected
+          ? `<div style="position:relative;height:9px;border-radius:6px;background:var(--bd);margin:.5rem 0 .3rem;overflow:visible"><i style="display:block;height:100%;width:${Math.min(100, pct)}%;border-radius:6px;background:${col(pct)}"></i></div>
+             <div style="display:flex;justify-content:space-between;font-size:.76rem;color:var(--t2)"><span><b style="color:var(--t0)">${fmt(r.usedBytes)} MB</b> of 512 MB · ${pct}%</span><span>live data ${fmt(r.dataBytes)} MB</span></div>`
+          : `<div style="font-size:.78rem;color:var(--er);margin-top:.45rem">${this._esc(r.error || 'Not reachable right now')}. In Atlas → Network Access, allow access from anywhere (0.0.0.0/0).</div>`;
+        const more = r.kind === 'main' ? '' : '';
+        return `<div style="padding:.8rem;border-radius:12px;border:1px solid var(--bd);margin-bottom:.6rem">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:.5rem;flex-wrap:wrap"><div style="font-weight:800">${r.kind === 'main' ? '<i class="fas fa-database"></i>' : '<i class="fas fa-robot"></i>'} ${this._esc(r.label)}</div><span class="badge" style="font-size:.66rem;color:${b[1]};border:1px solid ${b[1]};background:transparent">${b[0]}</span></div>
+          ${bar}
+          <div style="display:flex;justify-content:space-between;gap:.5rem;flex-wrap:wrap;font-size:.76rem;color:var(--t2);margin-top:.45rem"><span><i class="fas fa-robot"></i> <b style="color:${r.bots != null && r.bots >= d.maxBots ? 'var(--er,#ef4444)' : 'inherit'}">${r.bots == null ? '—' : r.bots.toLocaleString()} / ${d.maxBots}</b> bot session${r.bots === 1 ? '' : 's'} saved here</span><span>Last save: ${ago(r.lastSaveAt)}</span></div>
+          <div style="display:flex;gap:.45rem;flex-wrap:wrap;margin-top:.6rem">
+            ${r.kind === 'sessions' && r.connected && !(d.chosen === r.n) ? `<button class="btn bp" style="padding:.35rem .7rem;font-size:.76rem" onclick="A.adminSetActiveDb(${r.n})"><i class="fas fa-bullseye"></i> Use for new bots</button>` : ''}
+            <button class="btn bs" style="padding:.35rem .7rem;font-size:.76rem" onclick="A.adminTab('database');A.adminLoadDbStats()"><i class="fas fa-sliders"></i> Open details &amp; tools</button>
+          </div>
+        </div>`;
+      }).join('') + `<div style="font-size:.72rem;color:var(--t2);line-height:1.5;margin-top:.3rem">Each database takes new bots until it holds ${d.maxBots}. Bots already saved are never moved or removed because of that. Up to ${d.max} sessions databases are supported.</div>`
+        + `<div style="padding:.8rem;border-radius:12px;border:1px solid var(--bd);margin-top:.8rem"><div style="font-weight:800;margin-bottom:.4rem"><i class="fas fa-compress"></i> Smaller backups</div><div id="slimCfgBox"></div></div>`
+        + `<div style="padding:.8rem;border-radius:12px;border:1px solid var(--bd);margin-top:.8rem"><div style="font-weight:800;margin-bottom:.4rem"><i class="fas fa-clone"></i> Duplicate backups</div><div style="font-size:.78rem;line-height:1.5;color:var(--t2)">The same number saved more than once. The most recently saved copy is kept; older copies are removed.</div><button class="btn bs bfw" style="margin-top:.5rem" onclick="A.adminCheckDups()"><i class="fas fa-magnifying-glass"></i> Check for duplicates</button><div id="dupBox" style="margin-top:.5rem"></div></div>`
+        + `<div style="padding:.8rem;border-radius:12px;border:1px solid var(--bd);margin-top:.8rem"><div style="font-weight:800;margin-bottom:.4rem"><i class="fas fa-broom"></i> Unused backups</div><div id="unusedBox"></div></div>`;
+      this.adminLoadUnused(); this.adminLoadSlimCfg(); this._renderResetList(d.rows); this.adminResetPoll(true);
     } catch (e) {
       box.innerHTML = `<div class="empty" style="color:var(--er)"><i class="fas fa-triangle-exclamation"></i><p>Failed to load — ${this._esc(e.message || 'error')}</p></div>`;
     }
@@ -12386,7 +12423,7 @@ async _doPair() {
     if (this.currentPage === 'community') return;
     try {
       const q = new URLSearchParams({ since: String(this._chatSeen()), me: (this.user && this.user.username) || '' });
-      const d = await (await fetch('/api/community/unread?' + q, { headers: this.token ? { 'Authorization': 'Bearer ' + this.token } : {} })).json();
+      const d = await (await fetch('/api/community/unread?' + q, { headers: this.token ? { 'x-auth-token': this.token } : {} })).json();
       if (!d || !d.success) return;
       const n = Math.max(0, Math.min(99, Number(d.count) || 0)), a = this.token ? Math.max(0, Math.min(n, Number(d.mentions) || 0)) : 0;
       if (n !== this._chatUnreadN || a !== this._chatUnreadA) { this._chatUnreadN = n; this._chatUnreadA = a; try { this._updateMenu(); } catch (_) {} }
@@ -12661,7 +12698,7 @@ async _doPair() {
     try {
       const res = await fetch(`/api/admin/db-collections/${encodeURIComponent(name)}/clear`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + this.token },
+        headers: { 'Content-Type': 'application/json', 'x-auth-token': this.token },
         body: JSON.stringify({ confirmName: typed, store: k, db: dbName })
       });
       const d = await res.json();
@@ -12685,7 +12722,7 @@ async _doPair() {
     try {
       const res = await fetch('/api/admin/db-migrate', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + this.token },
+        headers: { 'Content-Type': 'application/json', 'x-auth-token': this.token },
         body: JSON.stringify({ destinationUri: uri, confirmPhrase: typed })
       });
       const d = await res.json();
@@ -12704,7 +12741,7 @@ async _doPair() {
     const out = document.getElementById('dbMigrateResult');
     clearTimeout(this._dbMigratePollTimer);
     try {
-      const res = await fetch('/api/admin/db-migrate/status', { headers: { 'Authorization': 'Bearer ' + this.token } });
+      const res = await fetch('/api/admin/db-migrate/status', { headers: { 'x-auth-token': this.token } });
       const d = await res.json();
       if (!d.success) throw new Error(d.error || 'Failed to check status');
       const rows = (d.results || []).map(r => `<div style="display:flex;justify-content:space-between;font-size:.78rem;color:var(--t2);padding:.25rem 0;border-bottom:1px solid var(--bd)"><span>${this._esc(r.name)}</span><span>${r.copied.toLocaleString()} copied${r.failed ? ` <span style="color:var(--er)">· ${r.failed} failed</span>` : ''}</span></div>`).join('');
@@ -12731,12 +12768,10 @@ async _doPair() {
     box.innerHTML = '<div class="empty" style="grid-column:1/-1"><div class="sp" style="margin:0 auto"></div></div>';
     btn.disabled = true;
     try {
-      const res = await fetch('/api/admin/monitoring', { headers: { 'Authorization': 'Bearer ' + this.token } });
+      const res = await fetch('/api/admin/monitoring', { headers: { 'x-auth-token': this.token } });
       const d = await res.json();
       if (!d.success) throw new Error(d.error || 'Failed');
       this._monitoringDead = d.dead;
-      let adminStats = null;
-      try { const sr = await fetch('/api/admin/stats', { headers: { 'Authorization': 'Bearer ' + this.token } }); const sd = await sr.json(); if (sr.ok && sd.success) adminStats = sd; } catch (_) {}
       const card = (label, value, color, onclick) => `<div style="background:var(--bgg);border:1px solid var(--bd);border-radius:10px;padding:.8rem;text-align:center${onclick ? ';cursor:pointer' : ''}"${onclick ? ` onclick="${onclick}"` : ''}>
         <div style="font-size:1.6rem;font-weight:800;color:${color || 'var(--t0)'}">${value}</div>
         <div style="font-size:.72rem;color:var(--t2);margin-top:.15rem">${label}${onclick ? ' <i class="fas fa-chevron-right" style="font-size:.6rem;opacity:.6"></i>' : ''}</div></div>`;
@@ -12744,7 +12779,6 @@ async _doPair() {
         card('Alive Bots', d.alive, 'var(--ok, #22c55e)', d.alive > 0 ? "A.openMonBotsModal('alive')" : null) +
         card('Dead Bots', d.dead, d.dead > 0 ? 'var(--er, #ef4444)' : 'var(--t0)', d.dead > 0 ? "A.openMonBotsModal('dead')" : null) +
         card('Total Tracked', d.total) +
-        (adminStats ? card('Total Users', adminStats.totalUsers) : '') +
         card('Avg Response', `${d.avgMs}ms`) +
         card('Servers Up', `${d.healthyServers}/${d.totalServers}`);
       srvBox.innerHTML = (d.perServer || []).map(s => `<div style="display:flex;justify-content:space-between;font-size:.78rem;color:var(--t2);padding:.3rem 0;border-bottom:1px solid var(--bd)">
@@ -12768,7 +12802,7 @@ async _doPair() {
     const list = document.getElementById('monBotsList');
     list.innerHTML = '<div style="text-align:center;padding:2rem"><div class="sp" style="margin:0 auto"></div></div>';
     try {
-      const res = await fetch('/sessions', { headers: { 'Authorization': 'Bearer ' + this.token } });
+      const res = await fetch('/sessions', { headers: { 'x-auth-token': this.token } });
       const data = await res.json();
       const bots = (data.sessions || []).filter(s => !!s.connected === isAlive);
       document.getElementById('monBotsSub').textContent = `${bots.length} ${isAlive ? 'alive' : 'dead'} bot${bots.length === 1 ? '' : 's'}`;
@@ -12793,7 +12827,7 @@ async _doPair() {
     const dead = this._monitoringDead || 0;
     if (!confirm(`Delete all ${dead} dead bot session(s)? This cannot be undone. Any session that's actually connected right now is never touched, only ones with no live connection.`)) return;
     try {
-      const res = await fetch('/api/admin/monitoring/purge-dead', { method: 'POST', headers: { 'Authorization': 'Bearer ' + this.token } });
+      const res = await fetch('/api/admin/monitoring/purge-dead', { method: 'POST', headers: { 'x-auth-token': this.token } });
       const d = await res.json();
       if (!d.success) throw new Error(d.error || 'Failed');
       this.toast(`Deleted ${d.purged} dead session(s)`, 'ok');
@@ -12806,7 +12840,7 @@ async _doPair() {
     const body = document.getElementById('broadBody').value.trim();
     if (!title || !body) { this.toast('Fill all fields', 'er'); return; }
     try {
-      const res = await fetch('/api/admin/broadcast', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + this.token }, body: JSON.stringify({ title, body }) });
+      const res = await fetch('/api/admin/broadcast', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-auth-token': this.token }, body: JSON.stringify({ title, body }) });
       const data = await res.json();
       if (data.success) { this.toast(`Sent to ${data.sent} users${data.pushed ? ` · ${data.pushed} phone pop-up${data.pushed === 1 ? '' : 's'}` : ''}`, 'ok'); this.closeM('broadcast'); document.getElementById('broadTitle').value = ''; document.getElementById('broadBody').value = ''; }
       else this.toast(data.error || 'Failed', 'er');
@@ -12834,7 +12868,7 @@ async _doPair() {
     if (!this.token) { this.openM('login'); return; }
     const pop = document.querySelector('#chatMsgs .rx-pop'); if (pop) pop.parentNode.removeChild(pop);
     try {
-      const d = await (await fetch('/api/community/react', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + this.token }, body: JSON.stringify({ id, emoji }) })).json();
+      const d = await (await fetch('/api/community/react', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-auth-token': this.token }, body: JSON.stringify({ id, emoji }) })).json();
       if (!d.success) { this.toast(d.error || 'Could not react', 'er'); return; }
       const m = (this._chatById || {})[id]; if (m) m.reactions = d.reactions;
       const c = document.getElementById('chatMsgs'); if (c) delete c.dataset.sig;
@@ -12921,11 +12955,11 @@ async _doPair() {
     if (f.size > 2 * 1024 * 1024) { this.toast('Picture too big (max 2 MB)', 'er'); return; }
     const image = await new Promise(r => { const rd = new FileReader(); rd.onload = e => r(e.target.result); rd.readAsDataURL(f); });
     try {
-      await this._jfetch('/api/admin/stickers', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + this.token }, body: JSON.stringify({ name, image, premium: document.getElementById('stkPrem').checked }) });
+      await this._jfetch('/api/admin/stickers', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-auth-token': this.token }, body: JSON.stringify({ name, image, premium: document.getElementById('stkPrem').checked }) });
       document.getElementById('stkName').value = ''; document.getElementById('stkFile').value = ''; document.getElementById('stkPrem').checked = false; this.toast('Sticker added', 'ok'); this.adminStickersLoad();
     } catch (e) { this.toast(e.message || 'Could not add it', 'er'); }
   },
-  async _stkCall(method, id, body) { try { await this._jfetch('/api/admin/stickers/' + id, { method, headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + this.token }, body: body ? JSON.stringify(body) : undefined }); this.adminStickersLoad(); } catch (e) { this.toast(e.message || 'Failed', 'er'); } },
+  async _stkCall(method, id, body) { try { await this._jfetch('/api/admin/stickers/' + id, { method, headers: { 'Content-Type': 'application/json', 'x-auth-token': this.token }, body: body ? JSON.stringify(body) : undefined }); this.adminStickersLoad(); } catch (e) { this.toast(e.message || 'Failed', 'er'); } },
   adminStickerPrem(id, v) { this._stkCall('PATCH', id, { premium: v }); },
   adminStickerRestore(id) { this._stkCall('PATCH', id, { hidden: false }); },
   adminStickerDel(id) { if (confirm('Remove this sticker?')) this._stkCall('DELETE', id); },
@@ -12969,7 +13003,7 @@ async _doPair() {
     const box = document.getElementById('premCardBody');
     box.innerHTML = '<div class="sp" style="margin:2rem auto"></div>';
     try {
-      const d = await (await fetch('/api/premium/overview', { headers: { 'Authorization': 'Bearer ' + this.token } })).json();
+      const d = await (await fetch('/api/premium/overview', { headers: { 'x-auth-token': this.token } })).json();
       if (!d.success) throw new Error();
       if (d.refillPrice) this._refillPrice = d.refillPrice;
       const e = (t) => this._esc(t);
@@ -12998,7 +13032,7 @@ async _doPair() {
         <button class="btn bp bfw" onclick="A.closeM('premCard');A.openPremPay()" style="margin-bottom:.3rem"><i class="fas fa-rotate"></i> Renew Premium</button>
         <div style="font-size:.72rem;color:var(--t2);text-align:center;margin-bottom:.75rem;line-height:1.4">Starts after your current Premium ends on ${fmt(d.until)} — you don't lose any days.</div>
         <button class="btn bs bfw" onclick="A.closeM('premCard');A.go('premium')"><i class="fas fa-gem"></i> All premium benefits</button>`;
-    } catch { try { const p = await (await fetch('/api/premium', { headers: { 'Authorization': 'Bearer ' + this.token } })).json(); if (p.success && p.isPremium) { box.innerHTML = '<div class="empty" style="padding:2rem"><p>Premium is active 👑</p></div>'; return; } } catch (_) {} box.innerHTML = '<div class="empty" style="padding:2rem"><p>Premium details are currently unavailable.</p></div>'; }
+    } catch { box.innerHTML = '<div class="empty" style="padding:2rem"><p>Could not load your Premium</p></div>'; }
   },
 
   openUpgradeModal(reason) {
@@ -13033,7 +13067,7 @@ async _doPair() {
     const box = document.getElementById('receiptBody');
     box.innerHTML = '<div class="sp" style="margin:2.5rem auto"></div>';
     try {
-      const d = await (await fetch('/api/payments/receipt/' + encodeURIComponent(ref), { headers: { 'Authorization': 'Bearer ' + this.token } })).json();
+      const d = await (await fetch('/api/payments/receipt/' + encodeURIComponent(ref), { headers: { 'x-auth-token': this.token } })).json();
       if (!d.success) throw new Error(d.error);
       const r = d.receipt, e = (t) => this._esc(t);
       const how = { card: 'Card', bank_transfer: 'Bank transfer', pay_with_bank: 'Pay with bank', mobile_money: 'Mobile money' }[r.method] || (r.method ? e(r.method) : 'Korapay');
@@ -13098,7 +13132,7 @@ async _doPair() {
     const btn = document.getElementById('rfPayBtn'), old = btn.innerHTML;
     btn.disabled = true; btn.innerHTML = '<span class="eh-btn-spin"></span> Opening checkout…';
     try {
-      const d = await (await fetch('/api/premium/refill/initiate', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + this.token }, body: '{}' })).json();
+      const d = await (await fetch('/api/premium/refill/initiate', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-auth-token': this.token }, body: '{}' })).json();
       if (d.checkoutUrl) { location.href = d.checkoutUrl; return; }   // Korapay's hosted checkout
       this.toast(d.error || 'Could not start the payment', d.comingSoon || d.paymentsOff ? 'in' : 'er');
     } catch (_) { this.toast('No connection — check your network and try again', 'er'); }
@@ -13120,7 +13154,7 @@ async _doPair() {
     _nw.classList.add('busy'); _ni.value = ''; _ni.readOnly = true; _ni.placeholder = 'Loading your number…';   // a small spinner in the field while it loads
     document.getElementById('ppCountry').innerHTML = '<option>Loading…</option>';
     try {
-      const d = await (await fetch('/api/premium/pay-info', { headers: { 'Authorization': 'Bearer ' + this.token } })).json();
+      const d = await (await fetch('/api/premium/pay-info', { headers: { 'x-auth-token': this.token } })).json();
       if (!d.success) throw new Error();
       this._pp = d;
     } catch (_) { _nw.classList.remove('busy'); _ni.readOnly = false; this.closeM('premPay'); this.toast('Could not open payment — try again', 'er'); return; }
@@ -13200,7 +13234,7 @@ async _doPair() {
     const bind = !this._ppGift;
     btn.disabled = true; const old = btn.innerHTML; btn.innerHTML = '<span class="eh-btn-spin"></span> Opening checkout…';
     try {
-      const go = (replace) => fetch('/api/premium/pay/initiate', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + this.token },
+      const go = (replace) => fetch('/api/premium/pay/initiate', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-auth-token': this.token },
         body: JSON.stringify({ country: document.getElementById('ppCountry').value, months: this._ppMonths || 1, number, bind, replace }) }).then(r => r.json());
       let data = await go(false);
       if (data.needsReplace) {
@@ -13218,7 +13252,7 @@ async _doPair() {
   async adminLoadNotifs() {
     document.getElementById('notifAdminList').innerHTML = '<div class="empty"><div class="sp" style="margin:0 auto"></div></div>';
     try {
-      const res = await fetch('/api/admin/notifications', { headers: { 'Authorization': 'Bearer ' + this.token } });
+      const res = await fetch('/api/admin/notifications', { headers: { 'x-auth-token': this.token } });
       const data = await res.json();
       this._allAdminNotifs = data.notifications || [];
       document.getElementById('notifAdminCount').textContent = `(${this._allAdminNotifs.length})`;
@@ -13233,7 +13267,7 @@ async _doPair() {
   },
   async adminDelNotif(id) {
     try {
-      await fetch(`/api/admin/notifications/${id}`, { method: 'DELETE', headers: { 'Authorization': 'Bearer ' + this.token } });
+      await fetch(`/api/admin/notifications/${id}`, { method: 'DELETE', headers: { 'x-auth-token': this.token } });
       this._allAdminNotifs = this._allAdminNotifs.filter(n => n._id !== id);
       this.adminFilterNotifs(document.getElementById('notifAdminSearch')?.value || '');
     } catch { this.toast('Delete failed', 'er'); }
@@ -13241,7 +13275,7 @@ async _doPair() {
   async adminClearNotifs() {
     if (!confirm('Delete ALL sent notifications? Users will lose their notification history.')) return;
     try {
-      const res = await fetch('/api/admin/notifications/clearall', { method: 'DELETE', headers: { 'Authorization': 'Bearer ' + this.token } });
+      const res = await fetch('/api/admin/notifications/clearall', { method: 'DELETE', headers: { 'x-auth-token': this.token } });
       const data = await res.json();
       if (data.success) { this._allAdminNotifs = []; this.adminFilterNotifs(''); this.toast('All notifications cleared', 'ok'); }
       else this.toast(data.error || 'Failed', 'er');
@@ -13891,19 +13925,6 @@ if(typeof A!=='undefined'){
  const oldBuy=A.openBuyCoins;A.openBuyCoins=function(){openKingCheckout()};
 }
 document.addEventListener('change',e=>{if(e.target&&e.target.id==='ppCountry'&&window.A){const c=opts.find(x=>x.id===e.target.value);const b=el('ppBtn');if(b)b.disabled=!c||!c.live;if(!c?.live&&el('ppMethods'))el('ppMethods').textContent=`Coming Soon - ${c.country} is still waiting. Card payment coming soon.`}});
-})();
-</script>
-<script>
-(async function(){try{const d=await(await fetch('/api/version',{cache:'no-store'})).json();if(d&&d.success){const t='KING MD V4 - v'+d.version;const f=document.getElementById('appVersionFooter');if(f)f.textContent='v'+d.version;['appVersionAdmin','appVersionChangelog'].forEach(id=>{const el=document.getElementById(id);if(el)el.textContent=t;});document.querySelectorAll('[data-app-version]').forEach(el=>el.textContent=t);}}catch(_){}})();
-</script>
-<script>
-(function(){
-  var splash=document.getElementById('splash'),started=Date.now(),done=false,ready=false;
-  function enter(){if(done)return;done=true;if(splash){splash.classList.add('out');setTimeout(function(){splash.remove();},800);}}
-  function tick(){if(done)return;if(ready&&Date.now()-started>=1500)enter();else setTimeout(tick,80);}
-  function appReady(){var p=window.A&&A._meReady?A._meReady:Promise.resolve();Promise.resolve(p).catch(function(){}).then(function(){ready=true;tick();});}
-  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',appReady,{once:true});else appReady();
-  setTimeout(enter,3200);tick();
 })();
 </script>
 </body>
