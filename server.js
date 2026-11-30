@@ -774,8 +774,8 @@ app.post('/api/auth/register', async (req, res) => {
     const name = String(b.name || '').trim();
     const phone = normalizePhone(b.phone || b.number || b.whatsapp || '');
     if (!/^\S+@\S+\.\S+$/.test(email)) return res.status(400).json({ success: false, error: 'Enter a valid email address.' });
-    if (password.length < 8) return res.status(400).json({ success: false, error: 'Password must be at least 8 characters.' });
-    if (name.length < 2 || name.length > 60) return res.status(400).json({ success: false, error: 'Enter your name (2–60 characters).' });
+    if (!password.length) return res.status(400).json({ success: false, error: 'Enter a password.' });
+    if (!name || name.length > 60) return res.status(400).json({ success: false, error: 'Enter your name.' });
     if (users.some(u => (u.email || '').toLowerCase() === email)) {
       return res.status(409).json({ success: false, error: 'An account with this email already exists. Please sign in.' });
     }
