@@ -421,36 +421,7 @@ function persistPersistentState() {
   stateWriteQueue = stateWriteQueue.catch(() => {}).then(() => saveJsonFile(APP_STATE_FILE, payload));
   return stateWriteQueue;
 }
-app.use(async (req, res, next) => {
-  if (!process.env.VERCEL) return next();
-  try { await loadPersistentState(); }
-  catch (error) {
-    if (!stateStoreWarningLogged) { console.error('KING MD file storage error:', error && error.code || 'file unavailable'); stateStoreWarningLogged = true; }
-    return res.status(503).json({ success: false, error: 'KING MD account storage is unavailable. Check the data folder permissions.' });
-  }
-  const originalEnd = res.end;
-  let committed = false;
-  res.end = function (...args) {
-    if (committed) return originalEnd.apply(this, args);
-    committed = true;
-    persistPersistentState().then(
-      () => originalEnd.apply(this, args),
-      error => {
-        console.error('KING MD file save failed:', error && error.code || 'file unavailable');
-        if (!this.headersSent) {
-          this.statusCode = 503;
-          this.removeHeader('Content-Length');
-          this.removeHeader('ETag');
-          this.setHeader('Content-Type', 'application/json; charset=utf-8');
-          return originalEnd.call(this, JSON.stringify({ success: false, error: 'Could not save application data. Please try again.' }));
-        }
-        originalEnd.apply(this, args);
-      }
-    );
-    return this;
-  };
-  next();
-});
+app.use((req, res, next) => next());
 
 app.use(auth);
 
@@ -601,7 +572,7 @@ app.post('/request-qr', async (req, res) => {
     let qrEngines = [...ENGINE_URLS];
     try {
       const counts = await Promise.all(ENGINE_URLS.map(async base => {
-        try { const d = await fetchFromEngine(base, '/api/count'); return { base, total: serverBotCount(d) }; }
+        try { const d = await fetchFromEngine(base, '/api/count'); return { base, total: Number(d.total || d.count || 0) }; }
         catch (_) { return { base, total: Number.MAX_SAFE_INTEGER }; }
       }));
       qrEngines = counts.sort((a, b) => a.total - b.total).map(x => x.base);
@@ -776,8 +747,17 @@ app.post('/api/auth/register', async (req, res) => {
     if (!/^\S+@\S+\.\S+$/.test(email)) return res.status(400).json({ success: false, error: 'Enter a valid email address.' });
     if (!password.length) return res.status(400).json({ success: false, error: 'Enter a password.' });
     if (!name || name.length > 60) return res.status(400).json({ success: false, error: 'Enter your name.' });
-    if (users.some(u => (u.email || '').toLowerCase() === email)) {
-      return res.status(409).json({ success: false, error: 'An account with this email already exists. Please sign in.' });
+    const existing = users.find(u => (u.email || '').toLowerCase() === email);
+    if (existing) {
+      const passwordMatches = await bcrypt.compare(password, String(existing.password || ''));
+      if (!passwordMatches) {
+        return res.status(409).json({ success: false, error: 'An account with this email already exists. Please sign in.' });
+      }
+      return res.status(200).json({
+        success: true,
+        token: tokenFor(existing),
+        user: { ...publicUser(existing), name, email }
+      });
     }
     const parts = name.split(/\s+/);
     const firstName = parts.shift();
@@ -2406,10 +2386,8 @@ app.get('*', (req, res, next) => {
 });
 
 // ===== START =====
-if (require.main === module && !process.env.VERCEL) {
-  app.listen(PORT, () => console.log('KING MD V4 running on ' + PORT + ' - Engine: ' + ENGINE_URL));
+if (!process.env.VERCEL) {
+  app.listen(PORT, () => console.log('KING MD V4 listening on ' + PORT));
 }
-
-// Vercel detects this exported Express application as the backend entry point.
 module.exports = app;
 // ===== KING MD V4 - FULL server.js - END =====
