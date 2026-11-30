@@ -7996,7 +7996,7 @@ async _doPair() {
       try { data = raw ? JSON.parse(raw) : {}; } catch (_) {
         throw new Error('The account service returned an invalid response (HTTP ' + response.status + '). Please redeploy the app API and try again.');
       }
-      if (!response.ok || !data.success || !data.token) { err.textContent = data.error || ('Account request failed (HTTP ' + response.status + ').'); return; }
+      if (!response.ok || !data.success || !data.token) { err.textContent = (typeof data.error === 'string' ? data.error : (data.error && data.error.message) || ('Account request failed (HTTP ' + response.status + ').')); return; }
       this.token = data.token; localStorage.setItem('eh_tok', this.token); this.user = data.user || null;
       if (this.user) localStorage.setItem('eh_usr', JSON.stringify(this.user));
       localStorage.setItem('eh_last_provider','email');
