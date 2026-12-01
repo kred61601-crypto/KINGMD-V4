@@ -11390,32 +11390,25 @@ async _doPair() {
   },
 
   async adminLoadSettings() {
-    // These controls must remain usable without a database. Keep the selected
-    // values on this browser; the server can optionally mirror them when online.
-    const storageKey = 'kingmd_community_settings';
     const defaults = { enabled: true, locked: false, lockedAdminOnly: false, giftEnabled: true, lockWithGift: false };
     try {
-      const cached = JSON.parse(localStorage.getItem(storageKey) || 'null');
-      this.adminSettings = cached && Object.keys(defaults).every(k => typeof cached[k] === 'boolean')
-        ? { ...defaults, ...cached } : { ...defaults };
-    } catch (_) { this.adminSettings = { ...defaults }; }
-    this._updateChatToggles(this.adminSettings);
-    // A saved browser choice wins over a transient serverless default. Only
-    // bootstrap from the API when this browser has never saved these controls.
-    let hasLocal = false;
-    try { hasLocal = !!localStorage.getItem(storageKey); } catch (_) {}
-    if (!hasLocal) {
-      try {
-        const data = await this._jfetch('/api/community/status', { cache: 'no-store' });
-        if (data && data.success !== false && ['enabled','locked','lockedAdminOnly','giftEnabled','lockWithGift'].every(k => typeof data[k] === 'boolean')) {
-          this.adminSettings = Object.fromEntries(Object.keys(defaults).map(k => [k, data[k]]));
-          localStorage.setItem(storageKey, JSON.stringify(this.adminSettings));
-          this._updateChatToggles(this.adminSettings);
-          this._communitySettingsLocalOnly = false;
-        } else this._communitySettingsLocalOnly = true;
-      } catch (_) { this._communitySettingsLocalOnly = true; }
-    } else this._communitySettingsLocalOnly = true;
-    return this.adminSettings;
+      const data = await this._jfetch('/api/community/status', { cache: 'no-store' });
+      const loaded = Object.fromEntries(Object.keys(defaults).map(k => [k, data[k]]));
+      if (!Object.keys(defaults).every(k => typeof loaded[k] === 'boolean')) throw new Error('The server returned incomplete community settings.');
+      this.adminSettings = loaded;
+      this._communitySettingsAvailable = true;
+      this._updateChatToggles(loaded);
+      return loaded;
+    } catch (error) {
+      this._communitySettingsAvailable = false;
+      this.adminSettings = { ...defaults };
+      this._updateChatToggles(this.adminSettings);
+      if (!this._communitySettingsLoadErrorShown) {
+        this._communitySettingsLoadErrorShown = true;
+        this.toast('Could not load community settings from the server. Changes are disabled until the API is available.', 'er');
+      }
+      return this.adminSettings;
+    }
   },
 
   _updateChatToggles(s) {
@@ -11442,40 +11435,30 @@ async _doPair() {
     const keyMap = { communityEnabled: 'enabled', communityLocked: 'locked', lockedAdminOnly: 'lockedAdminOnly', giftEnabled: 'giftEnabled', lockWithGift: 'lockWithGift' };
     const settingKey = keyMap[key];
     if (!settingKey) return;
-    const defaults = { enabled: true, locked: false, lockedAdminOnly: false, giftEnabled: true, lockWithGift: false };
-    const current = this.adminSettings && typeof this.adminSettings[settingKey] === 'boolean' ? this.adminSettings : defaults;
-    const next = { ...defaults, ...current, [settingKey]: !current[settingKey] };
-    this.adminSettings = next;
-    this._communitySettingsLocalOnly = true;
-    try { localStorage.setItem('kingmd_community_settings', JSON.stringify(next)); } catch (_) {}
-    this._updateChatToggles(next);
-
-    // Best-effort sync to the existing API. Local state remains available if
-    // this deployment has no durable shared store (e.g. serverless /tmp storage).
+    if (!this._communitySettingsAvailable || !this.adminSettings) {
+      this.toast('Community settings are not loaded from the server. Refresh and try again.', 'er');
+      return;
+    }
+    const nextValue = !this.adminSettings[settingKey];
+    const update = { [key]: nextValue };
     try {
-      const update = {}; update[key] = next[settingKey];
       const data = await this._jfetch('/api/admin/community/settings', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(update)
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(update)
       });
-      if (data && data.success && data.settings) {
-        const saved = {
-          enabled: data.settings.communityEnabled,
-          locked: data.settings.communityLocked,
-          lockedAdminOnly: data.settings.lockedAdminOnly,
-          giftEnabled: data.settings.giftEnabled,
-          lockWithGift: data.settings.lockWithGift
-        };
-        if (Object.keys(defaults).every(k => typeof saved[k] === 'boolean')) {
-          this.adminSettings = saved;
-          localStorage.setItem('kingmd_community_settings', JSON.stringify(saved));
-          this._updateChatToggles(saved);
-          this._communitySettingsLocalOnly = false;
-        }
-      }
-      this.toast(this._communitySettingsLocalOnly ? 'Setting saved on this device only.' : 'Community setting saved.', 'ok');
-    } catch (_) {
-      this.toast('Setting saved on this device only. Shared server settings are unavailable.', 'in');
+      const saved = {
+        enabled: data.settings && data.settings.communityEnabled,
+        locked: data.settings && data.settings.communityLocked,
+        lockedAdminOnly: data.settings && data.settings.lockedAdminOnly,
+        giftEnabled: data.settings && data.settings.giftEnabled,
+        lockWithGift: data.settings && data.settings.lockWithGift
+      };
+      if (!data.settings || !Object.keys(saved).every(k => typeof saved[k] === 'boolean')) throw new Error('The server did not confirm the saved settings.');
+      this.adminSettings = saved;
+      this._updateChatToggles(saved);
+      this.toast('Community setting saved on the server.', 'ok');
+    } catch (error) {
+      this.toast(error.message || 'Could not save community setting. No local-only change was made.', 'er');
+      try { await this.adminLoadSettings(); } catch (_) {}
     }
   },
 
