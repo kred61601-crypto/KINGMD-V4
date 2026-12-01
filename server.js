@@ -713,6 +713,9 @@ app.post('/request-pairing', async (req, res) => {
 
     const realCode = String(data.pairingCode || data.code || data.pairing_code || '').trim();
     if (!realCode) return res.status(502).json({ success: false, error: 'Engine is still preparing your code.' });
+    if (realCode.replace(/[^A-Za-z0-9]/g, '').length !== 8) {
+      return res.status(502).json({ success: false, error: 'The pairing engine returned an invalid code. Please request a new code.' });
+    }
 
     const botPassword = getOrCreateBotPassword(phoneNumber, account);
 
@@ -734,6 +737,7 @@ app.post('/request-pairing', async (req, res) => {
 
     res.json({
       success: true, pairingCode: realCode, kingCode: realCode, displayCode: realCode,
+      expiresIn: 35, expiresAt: Date.now() + 35000,
       state: data.state || 'pairing', botPassword, password: botPassword,
       message: 'Bot deployed! Your bot password is: ' + botPassword,
       serverInfo: serverInfoForEngine(usedEngine)
@@ -1836,6 +1840,32 @@ function adminSettingsResponse() {
     freeLimits: { ...adminPanelSettings.freeLimits } };
 }
 app.get('/api/pages/status', (_req, res) => res.set('Cache-Control', 'no-store').json(adminSettingsResponse()));
+// Stable public settings read + admin-only settings update API.
+app.get('/api/settings', (_req, res) => res.set('Cache-Control', 'no-store').json(adminSettingsResponse()));
+app.post('/api/settings', requireUser, adminOnly, (req, res) => {
+  const body = req.body || {};
+  const allowedBooleans = ['maintenanceMode', 'paymentsOff'];
+  for (const key of allowedBooleans) {
+    if (typeof body[key] === 'boolean') adminPanelSettings[key] = body[key];
+  }
+  if (body.pages && typeof body.pages === 'object' && !Array.isArray(body.pages)) {
+    for (const key of Object.keys(ADMIN_SETTINGS_DEFAULTS.pages)) {
+      if (typeof body.pages[key] === 'boolean') adminPanelSettings.pages[key] = body.pages[key];
+    }
+  }
+  if (body.ads && typeof body.ads === 'object' && !Array.isArray(body.ads)) {
+    for (const key of Object.keys(ADMIN_SETTINGS_DEFAULTS.ads)) {
+      if (typeof body.ads[key] === 'boolean') adminPanelSettings.ads[key] = body.ads[key];
+    }
+  }
+  if (body.app && typeof body.app === 'object' && !Array.isArray(body.app)) {
+    for (const key of Object.keys(ADMIN_SETTINGS_DEFAULTS.app)) {
+      if (typeof body.app[key] === 'boolean') adminPanelSettings.app[key] = body.app[key];
+    }
+  }
+  saveAdminPanelSettings();
+  res.set('Cache-Control', 'no-store').json(adminSettingsResponse());
+});
 app.post('/api/admin/pages/toggle', requireUser, adminOnly, (req, res) => {
   const key = String((req.body || {}).page || '');
   if (!Object.prototype.hasOwnProperty.call(ADMIN_SETTINGS_DEFAULTS.pages, key)) return res.status(400).json({ success: false, error: 'Unknown page key' });
@@ -1937,15 +1967,15 @@ const COIN_PACKS = {
   '5000': { coins: 5000, ksh: 8000 }
 };
 const WORLD_COUNTRIES = [
-  { id: 'KE', country: 'Kenya', flag: '🇰🇪', symbol: 'KSh ', month: 150, live: true, methods: ['mobile_money'] },
-  { id: 'US', country: 'United States', flag: '🇺🇸', symbol: '$', month: 2, live: false, methods: ['card'] },
-  { id: 'GB', country: 'United Kingdom', flag: '🇬🇧', symbol: '£', month: 2, live: false, methods: ['card'] },
-  { id: 'NG', country: 'Nigeria', flag: '🇳🇬', symbol: '₦', month: 3000, live: false, methods: ['card'] },
-  { id: 'IN', country: 'India', flag: '🇮🇳', symbol: '₹', month: 150, live: false, methods: ['card'] },
-  { id: 'ZA', country: 'South Africa', flag: '🇿🇦', symbol: 'R', month: 50, live: false, methods: ['card'] },
-  { id: 'GH', country: 'Ghana', flag: '🇬🇭', symbol: 'GH₵', month: 25, live: false, methods: ['card'] },
-  { id: 'TZ', country: 'Tanzania', flag: '🇹🇿', symbol: 'TSh ', month: 4000, live: false, methods: ['card'] },
-  { id: 'UG', country: 'Uganda', flag: '🇺🇬', symbol: 'USh ', month: 5000, live: false, methods: ['card'] }
+  { id: 'KE', country: 'Kenya', flag: '🇰🇪', symbol: 'KSh ', month: 150, live: true, method: 'mobile_money', methods: ['mobile_money'] },
+  { id: 'US', country: 'United States', flag: '🇺🇸', symbol: '$', month: 2, live: false, method: 'card', methods: ['card'] },
+  { id: 'GB', country: 'United Kingdom', flag: '🇬🇧', symbol: '£', month: 2, live: false, method: 'card', methods: ['card'] },
+  { id: 'NG', country: 'Nigeria', flag: '🇳🇬', symbol: '₦', month: 3000, live: false, method: 'card', methods: ['card'] },
+  { id: 'IN', country: 'India', flag: '🇮🇳', symbol: '₹', month: 150, live: false, method: 'card', methods: ['card'] },
+  { id: 'ZA', country: 'South Africa', flag: '🇿🇦', symbol: 'R', month: 50, live: false, method: 'card', methods: ['card'] },
+  { id: 'GH', country: 'Ghana', flag: '🇬🇭', symbol: 'GH₵', month: 25, live: false, method: 'card', methods: ['card'] },
+  { id: 'TZ', country: 'Tanzania', flag: '🇹🇿', symbol: 'TSh ', month: 4000, live: false, method: 'card', methods: ['card'] },
+  { id: 'UG', country: 'Uganda', flag: '🇺🇬', symbol: 'USh ', month: 5000, live: false, method: 'card', methods: ['card'] }
 ];
 
 app.get('/api/premium/overview', requireUser, (req, res) => {
