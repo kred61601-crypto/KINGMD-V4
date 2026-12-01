@@ -2240,11 +2240,11 @@ body[data-theme=light] .eh-track{background:#e6e8f2;border-color:#d4d6e5;box-sha
         <div class="fg" id="pairVerifyRow" style="display:none"><label class="fl">Security Check</label><div class="cf-wrap" id="pairVerifyBox"></div></div>
         <div class="pbar" id="pairBar" style="display:none"><div class="pfill" id="pairFill"></div></div>
         <div style="font-size:.72rem;color:var(--t2);text-align:center;margin-bottom:.7rem">By continuing you accept our <a href="#" onclick="A.go('privacy');return false" style="color:var(--p);font-weight:600">Privacy Policy</a> and <a href="#" onclick="A.go('terms');return false" style="color:var(--p);font-weight:600">Terms &amp; Conditions</a>.</div>
-        <button type="submit" class="btn bp bfw" id="pairBtn"><i class="fas fa-bolt"></i> Generate Pairing Code</button>
+        <button type="submit" class="btn bp bfw" id="pairBtn"><i class="fas fa-bolt"></i> Request Code</button>
         <div style="text-align:center;margin-top:.75rem;font-size:.8rem"><span style="color:var(--t2)">Having issues?</span> <a href="https://youtube.com/shorts/o5dfnjKEiq8?si=AMXR_eaov5B4hf2s" target="_blank" rel="noopener" style="color:var(--p);font-weight:700;white-space:nowrap"><i class="fas fa-circle-play"></i> Watch tutorial</a></div>
       </form>
       <div id="pairResult" style="display:none;margin-top:.9rem">
-        <div class="pair-code-box"><div style="font-size:.72rem;color:var(--t2);margin-bottom:.4rem">YOUR PAIRING CODE</div><div class="pair-code" id="pairCode"></div></div>
+        <div class="pair-code-box"><div style="font-size:.72rem;color:var(--t2);margin-bottom:.4rem">YOUR PAIRING CODE</div><div class="pair-code" id="pairCode"></div><div id="pairCodeCountdown" style="margin-top:.45rem;font-size:.82rem;font-weight:700;color:var(--ok)">Expires in 35s</div><div style="font-size:.68rem;color:var(--t2);margin-top:.25rem">KING MDV4 · Request a fresh code any time</div></div>
         <div style="display:flex;gap:.5rem;margin-top:.7rem">
           <button class="btn bgr" style="flex:1" onclick="A.copyCode()"><i class="fas fa-copy"></i> Copy</button>
           <button class="btn bs" style="flex:1" onclick="document.getElementById('pairResult').style.display='none'"><i class="fas fa-times"></i> Close</button>
@@ -3790,7 +3790,7 @@ const A = {
     const content = document.getElementById('tasksContent');
     if (!gate || !content) return;
     try {
-      const st = await (await fetch('/api/pages/status')).json();
+      const st = await (await fetch('/api/settings')).json();
       if (st.success && st.pages.referEarn === false) {
         gate.style.display = '';
         content.style.display = 'none';
@@ -5414,7 +5414,7 @@ const A = {
     const maint = document.getElementById(maintId);
     const real = document.getElementById(realId);
     try {
-      const st = await (await fetch('/api/pages/status')).json();
+      const st = await (await fetch('/api/settings')).json();
       const enabled = st.success ? st.pages[key] !== false : true;
       if (maint) maint.style.display = enabled ? 'none' : '';
       if (real) real.style.display = enabled ? '' : 'none';
@@ -5771,7 +5771,7 @@ const A = {
   async adminLoadSeasons() {
     const box = document.getElementById('seasonRows'); if (!box) return;
     try {
-      const d = await (await fetch('/api/pages/status')).json();
+      const d = await (await fetch('/api/settings')).json();
       if (!d.success) throw new Error();
       this._seasonServer = d.season || '';
       const cur = this._seasonServer;
@@ -5807,7 +5807,7 @@ const A = {
   _AD_CODE: { banner: '716df4b36bb8e53b55119220188f3082', bannerSrc: 'https://bauval.org/22/', popunder: 'https://abscloud.org/1/76e511066027517a8b6f133af73cbde2', socialbar: 'https://bauval.org/14/9444d82377843351ba154901f47cae03' },
   async _initAds() {
     try {
-      const st = await (await fetch('/api/pages/status')).json(); this._ads = (st.success && st.ads) || {};
+      const st = await (await fetch('/api/settings')).json(); this._ads = (st.success && st.ads) || {};
       if (st.success) {   // the app switch: "use the site" keeps the installed app on these pages; turning it off sends it back to the app
         try {
           const was = localStorage.getItem('eh_app_site') === '1', now = !!(st.app && st.app.useSite);
@@ -7121,7 +7121,7 @@ const A = {
   },
   async _loadTurnstileStatus() {
     try {
-      const st = await (await fetch('/api/pages/status')).json();
+      const st = await (await fetch('/api/settings')).json();
       this.turnstileSiteKey = st.success ? (st.turnstileSiteKey || null) : null;
     } catch { this.turnstileSiteKey = null; }
     this._cfShowRows();
@@ -7384,7 +7384,7 @@ const A = {
     this.toast('Still waiting for Korapay to confirm. It will be added automatically as soon as it does.', 'in');
   },
 
-  toast(msg, type = 'in') {
+  toast(msg, type = 'in', duration = 3500) {
     // Treat both error spellings as errors. Manage Bot uses 'err', while the
     // rest of the site uses 'er'; previously 'err' silently skipped the sound.
     if (type === 'err') type = 'er';
@@ -7396,7 +7396,7 @@ const A = {
     t.innerHTML = `<i class="fas fa-${ico[type]||'info-circle'}"></i><span>${msg}</span>`;
     c.appendChild(t);
     setTimeout(() => t.classList.add('show'), 30);
-    setTimeout(() => { t.classList.remove('show'); setTimeout(() => t.remove(), 350); }, 3500);
+    setTimeout(() => { t.classList.remove('show'); setTimeout(() => t.remove(), 350); }, Math.max(500, Number(duration) || 3500));
   },
 
   setConn(s, txt) {
@@ -7634,6 +7634,22 @@ async _doPair() {
         document.getElementById('pairCode').textContent = data.pairingCode;
         document.getElementById('pairResult').style.display = 'block';
         document.getElementById('loginWarn').style.display = 'none';
+        if (this._pairCodeTimer) clearInterval(this._pairCodeTimer);
+        let secondsLeft = Math.min(35, Number(data.expiresIn) || 35);
+        const countdown = document.getElementById('pairCodeCountdown');
+        countdown.textContent = `Expires in ${secondsLeft}s`;
+        countdown.style.color = 'var(--ok)';
+        this._pairCodeTimer = setInterval(() => {
+          secondsLeft = Math.max(0, secondsLeft - 1);
+          if (secondsLeft > 0) {
+            countdown.textContent = `Expires in ${secondsLeft}s`;
+          } else {
+            clearInterval(this._pairCodeTimer);
+            this._pairCodeTimer = null;
+            countdown.textContent = 'Expired — request a new code';
+            countdown.style.color = 'var(--danger, #ff5252)';
+          }
+        }, 1000);
 
         // Save session to localStorage — works for both guest and logged-in
         const sess = { phoneNumber: phone, timestamp: Date.now(), status: 'pairing', deviceId: this._devId() };
@@ -7648,7 +7664,7 @@ async _doPair() {
         if (this.user) this._refreshUser().then(() => this._loadMyBotsCard());
         this._loadStats();
         setTimeout(() => this._pollBotStates(), 8000); setTimeout(() => this._pollBotStates(), 25000); setTimeout(() => this._pollBotStates(), 50000);
-        document.getElementById('pairForm').reset();
+        // Keep the phone number so the user can request a fresh code quickly.
 
         successAudio.currentTime = 0; successAudio.play().catch(() => {});
         let msg = data.serverInfo?.message || 'Pairing code generated';
@@ -7673,7 +7689,7 @@ async _doPair() {
     console.error('Pairing error:', err);
   } finally {
     this.submitting = false;
-    btn.innerHTML = '<i class="fas fa-bolt"></i> Generate Pairing Code';
+    btn.innerHTML = '<i class="fas fa-bolt"></i> Request Code';
     btn.disabled = false;
   }
 },
@@ -11094,7 +11110,7 @@ async _doPair() {
   async adminLoadPageStatus() {
     const list = document.getElementById('pageToggleList');
     try {
-      const res = await fetch('/api/pages/status');
+      const res = await fetch('/api/settings');
       const data = await res.json();
       if (!data.success) throw new Error();
       list.innerHTML = Object.entries(this._pageLabels).map(([key, label]) => {
@@ -11109,9 +11125,12 @@ async _doPair() {
 
   async adminTogglePage(key) {
     try {
-      const res = await fetch('/api/admin/pages/toggle', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-auth-token': this.token }, body: JSON.stringify({ page: key }) });
+      const current = await (await fetch('/api/settings', { cache: 'no-store' })).json();
+      if (!current.success || !current.pages || typeof current.pages[key] !== 'boolean') throw new Error('Could not read settings');
+      const enabled = !current.pages[key];
+      const res = await fetch('/api/settings', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-auth-token': this.token }, body: JSON.stringify({ pages: { [key]: enabled } }) });
       const data = await res.json();
-      if (data.success) this.toast(`${this._pageLabels[key]} is now ${data.enabled ? 'live' : 'under maintenance'}`, 'ok');
+      if (data.success) this.toast(enabled ? 'Turned ON Successfully' : 'Turned OFF Successfully', enabled ? 'ok' : 'er', 2000);
       else this.toast(data.error || 'Failed', 'er');
     } catch { this.toast('Network error', 'er'); }
     this.adminLoadPageStatus();
@@ -11124,7 +11143,7 @@ async _doPair() {
   async adminLoadMaintenanceStatus() {
     const row = document.getElementById('maintenanceToggleRow');
     try {
-      const res = await fetch('/api/pages/status');
+      const res = await fetch('/api/settings');
       const data = await res.json();
       if (!data.success) throw new Error();
       const on = data.maintenanceMode === true;
@@ -11137,9 +11156,12 @@ async _doPair() {
 
   async adminToggleMaintenance() {
     try {
-      const res = await fetch('/api/admin/maintenance/toggle', { method: 'POST', headers: { 'x-auth-token': this.token } });
+      const current = await (await fetch('/api/settings', { cache: 'no-store' })).json();
+      if (!current.success) throw new Error('Could not read settings');
+      const enabled = !current.maintenanceMode;
+      const res = await fetch('/api/settings', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-auth-token': this.token }, body: JSON.stringify({ maintenanceMode: enabled }) });
       const data = await res.json();
-      if (data.success) this.toast(`Site is now ${data.maintenanceMode ? 'DOWN for maintenance' : 'LIVE'}`, data.maintenanceMode ? 'er' : 'ok');
+      if (data.success) this.toast(enabled ? 'Turned ON Successfully' : 'Turned OFF Successfully', enabled ? 'ok' : 'er', 2000);
       else this.toast(data.error || 'Failed', 'er');
     } catch { this.toast('Network error', 'er'); }
     this.adminLoadMaintenanceStatus();
@@ -11148,7 +11170,7 @@ async _doPair() {
   async adminLoadPaymentsStatus() {
     const row = document.getElementById('paymentsToggleRow');
     try {
-      const data = await (await fetch('/api/pages/status')).json();
+      const data = await (await fetch('/api/settings')).json();
       if (!data.success) throw new Error();
       const off = data.paymentsOff === true;
       row.innerHTML = `<div class="page-toggle-row">
@@ -11162,7 +11184,7 @@ async _doPair() {
   async adminLoadAds() {
     const box = document.getElementById('adToggleRows'); if (!box) return;
     try {
-      const d = await (await fetch('/api/pages/status')).json();
+      const d = await (await fetch('/api/settings')).json();
       if (!d.success) throw new Error();
       const ads = d.ads || {};
       box.innerHTML = Object.entries(this._AD_LABELS).map(([k, [name, what]]) => `<div class="page-toggle-row">
@@ -11174,7 +11196,7 @@ async _doPair() {
   async adminLoadAppCfg() {
     const box = document.getElementById('appCfgRows'); if (!box) return;
     try {
-      const d = await (await fetch('/api/pages/status')).json();
+      const d = await (await fetch('/api/settings')).json();
       if (!d.success) throw new Error();
       const a = d.app || {};
       const row = (k, name, on, what) => `<div class="page-toggle-row">
@@ -11197,8 +11219,11 @@ async _doPair() {
   },
   async adminToggleAd(kind) {
     try {
-      const d = await (await fetch(`/api/admin/ads/${kind}/toggle`, { method: 'POST', headers: { 'x-auth-token': this.token } })).json();
-      if (d.success) this.toast(`${this._AD_LABELS[kind][0]} is now ${d.ads[kind] ? 'ON' : 'OFF'}`, d.ads[kind] ? 'ok' : 'in');
+      const current = await (await fetch('/api/settings', { cache: 'no-store' })).json();
+      if (!current.success || !current.ads || typeof current.ads[kind] !== 'boolean') throw new Error('Could not read settings');
+      const enabled = !current.ads[kind];
+      const d = await (await fetch('/api/settings', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-auth-token': this.token }, body: JSON.stringify({ ads: { [kind]: enabled } }) })).json();
+      if (d.success) this.toast(enabled ? 'Turned ON Successfully' : 'Turned OFF Successfully', enabled ? 'ok' : 'er', 2000);
       else this.toast(d.error || 'Failed', 'er');
     } catch { this.toast('Network error', 'er'); }
     this.adminLoadAds();
@@ -11206,8 +11231,11 @@ async _doPair() {
 
   async adminTogglePayments() {
     try {
-      const data = await (await fetch('/api/admin/payments/toggle', { method: 'POST', headers: { 'x-auth-token': this.token } })).json();
-      if (data.success) this.toast(`Payments are now ${data.paymentsOff ? 'OFF' : 'on'}`, data.paymentsOff ? 'er' : 'ok');
+      const current = await (await fetch('/api/settings', { cache: 'no-store' })).json();
+      if (!current.success) throw new Error('Could not read settings');
+      const paymentsOff = !current.paymentsOff;
+      const data = await (await fetch('/api/settings', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-auth-token': this.token }, body: JSON.stringify({ paymentsOff }) })).json();
+      if (data.success) this.toast(paymentsOff ? 'Turned OFF Successfully' : 'Turned ON Successfully', paymentsOff ? 'er' : 'ok', 2000);
       else this.toast(data.error || 'Failed', 'er');
     } catch { this.toast('Network error', 'er'); }
     this.adminLoadPaymentsStatus();
@@ -11217,7 +11245,7 @@ async _doPair() {
   async adminLoadBotSpaces() {
     const row = document.getElementById('botSpacesRow');
     try {
-      const res = await fetch('/api/pages/status');
+      const res = await fetch('/api/settings');
       const data = await res.json();
       if (!data.success) throw new Error();
       const val = data.defaultBotSpaces ?? 3;
@@ -13887,14 +13915,25 @@ async function submitReportToTelegram(e) {
 <div id="kingPinPop"><div class="king-pay-card"><h3>Complete M-Pesa payment</h3><p id="kingPinText">An official M-Pesa STK prompt will appear on your phone. Enter your PIN only in the M-Pesa prompt — never on this website.</p><button class="king-pay-primary" onclick="kingSendPin()">I HAVE COMPLETED THE PHONE PROMPT</button><button class="king-pay-muted" onclick="document.getElementById('kingPinPop').style.display='none'">Close</button></div></div>
 <script>
 (function(){
-const WORLD_COUNTRIES=[{"id": "AF", "country": "Afghanistan", "flag": "🇦🇫"}, {"id": "AL", "country": "Albania", "flag": "🇦🇱"}, {"id": "DZ", "country": "Algeria", "flag": "🇩🇿"}, {"id": "AD", "country": "Andorra", "flag": "🇦🇩"}, {"id": "AO", "country": "Angola", "flag": "🇦🇴"}, {"id": "AG", "country": "Antigua and Barbuda", "flag": "🇦🇬"}, {"id": "AR", "country": "Argentina", "flag": "🇦🇷"}, {"id": "AM", "country": "Armenia", "flag": "🇦🇲"}, {"id": "AU", "country": "Australia", "flag": "🇦🇺"}, {"id": "AT", "country": "Austria", "flag": "🇦🇹"}, {"id": "AZ", "country": "Azerbaijan", "flag": "🇦🇿"}, {"id": "BS", "country": "Bahamas", "flag": "🇧🇸"}, {"id": "BH", "country": "Bahrain", "flag": "🇧🇭"}, {"id": "BD", "country": "Bangladesh", "flag": "🇧🇩"}, {"id": "BB", "country": "Barbados", "flag": "🇧🇧"}, {"id": "BY", "country": "Belarus", "flag": "🇧🇾"}, {"id": "BE", "country": "Belgium", "flag": "🇧🇪"}, {"id": "BZ", "country": "Belize", "flag": "🇧🇿"}, {"id": "BJ", "country": "Benin", "flag": "🇧🇯"}, {"id": "BT", "country": "Bhutan", "flag": "🇧🇹"}, {"id": "BO", "country": "Bolivia", "flag": "🇧🇴"}, {"id": "BA", "country": "Bosnia and Herzegovina", "flag": "🇧🇦"}, {"id": "BW", "country": "Botswana", "flag": "🇧🇼"}, {"id": "BR", "country": "Brazil", "flag": "🇧🇷"}, {"id": "BN", "country": "Brunei", "flag": "🇧🇳"}, {"id": "BG", "country": "Bulgaria", "flag": "🇧🇬"}, {"id": "BF", "country": "Burkina Faso", "flag": "🇧🇫"}, {"id": "BI", "country": "Burundi", "flag": "🇧🇮"}, {"id": "KH", "country": "Cambodia", "flag": "🇰🇭"}, {"id": "CM", "country": "Cameroon", "flag": "🇨🇲"}, {"id": "CA", "country": "Canada", "flag": "🇨🇦"}, {"id": "CV", "country": "Cape Verde", "flag": "🇨🇻"}, {"id": "CF", "country": "Central African Republic", "flag": "🇨🇫"}, {"id": "TD", "country": "Chad", "flag": "🇹🇩"}, {"id": "CL", "country": "Chile", "flag": "🇨🇱"}, {"id": "CN", "country": "China", "flag": "🇨🇳"}, {"id": "CO", "country": "Colombia", "flag": "🇨🇴"}, {"id": "KM", "country": "Comoros", "flag": "🇰🇲"}, {"id": "CG", "country": "Congo", "flag": "🇨🇬"}, {"id": "CD", "country": "DR Congo", "flag": "🇨🇩"}, {"id": "CR", "country": "Costa Rica", "flag": "🇨🇷"}, {"id": "CI", "country": "Ivory Coast", "flag": "🇨🇮"}, {"id": "HR", "country": "Croatia", "flag": "🇭🇷"}, {"id": "CU", "country": "Cuba", "flag": "🇨🇺"}, {"id": "CY", "country": "Cyprus", "flag": "🇨🇾"}, {"id": "CZ", "country": "Czechia", "flag": "🇨🇿"}, {"id": "DK", "country": "Denmark", "flag": "🇩🇰"}, {"id": "DJ", "country": "Djibouti", "flag": "🇩🇯"}, {"id": "DM", "country": "Dominica", "flag": "🇩🇲"}, {"id": "DO", "country": "Dominican Republic", "flag": "🇩🇴"}, {"id": "EC", "country": "Ecuador", "flag": "🇪🇨"}, {"id": "EG", "country": "Egypt", "flag": "🇪🇬"}, {"id": "SV", "country": "El Salvador", "flag": "🇸🇻"}, {"id": "GQ", "country": "Equatorial Guinea", "flag": "🇬🇶"}, {"id": "ER", "country": "Eritrea", "flag": "🇪🇷"}, {"id": "EE", "country": "Estonia", "flag": "🇪🇪"}, {"id": "SZ", "country": "Eswatini", "flag": "🇸🇿"}, {"id": "ET", "country": "Ethiopia", "flag": "🇪🇹"}, {"id": "FJ", "country": "Fiji", "flag": "🇫🇯"}, {"id": "FI", "country": "Finland", "flag": "🇫🇮"}, {"id": "FR", "country": "France", "flag": "🇫🇷"}, {"id": "GA", "country": "Gabon", "flag": "🇬🇦"}, {"id": "GM", "country": "Gambia", "flag": "🇬🇲"}, {"id": "GE", "country": "Georgia", "flag": "🇬🇪"}, {"id": "DE", "country": "Germany", "flag": "🇩🇪"}, {"id": "GH", "country": "Ghana", "flag": "🇬🇭"}, {"id": "GR", "country": "Greece", "flag": "🇬🇷"}, {"id": "GD", "country": "Grenada", "flag": "🇬🇩"}, {"id": "GT", "country": "Guatemala", "flag": "🇬🇹"}, {"id": "GN", "country": "Guinea", "flag": "🇬🇳"}, {"id": "GW", "country": "Guinea-Bissau", "flag": "🇬🇼"}, {"id": "GY", "country": "Guyana", "flag": "🇬🇾"}, {"id": "HT", "country": "Haiti", "flag": "🇭🇹"}, {"id": "HN", "country": "Honduras", "flag": "🇭🇳"}, {"id": "HU", "country": "Hungary", "flag": "🇭🇺"}, {"id": "IS", "country": "Iceland", "flag": "🇮🇸"}, {"id": "IN", "country": "India", "flag": "🇮🇳"}, {"id": "ID", "country": "Indonesia", "flag": "🇮🇩"}, {"id": "IR", "country": "Iran", "flag": "🇮🇷"}, {"id": "IQ", "country": "Iraq", "flag": "🇮🇶"}, {"id": "IE", "country": "Ireland", "flag": "🇮🇪"}, {"id": "IL", "country": "Israel", "flag": "🇮🇱"}, {"id": "IT", "country": "Italy", "flag": "🇮🇹"}, {"id": "JM", "country": "Jamaica", "flag": "🇯🇲"}, {"id": "JP", "country": "Japan", "flag": "🇯🇵"}, {"id": "JO", "country": "Jordan", "flag": "🇯🇴"}, {"id": "KZ", "country": "Kazakhstan", "flag": "🇰🇿"}, {"id": "KE", "country": "Kenya", "flag": "🇰🇪"}, {"id": "KI", "country": "Kiribati", "flag": "🇰🇮"}, {"id": "KW", "country": "Kuwait", "flag": "🇰🇼"}, {"id": "KG", "country": "Kyrgyzstan", "flag": "🇰🇬"}, {"id": "LA", "country": "Laos", "flag": "🇱🇦"}, {"id": "LV", "country": "Latvia", "flag": "🇱🇻"}, {"id": "LB", "country": "Lebanon", "flag": "🇱🇧"}, {"id": "LS", "country": "Lesotho", "flag": "🇱🇸"}, {"id": "LR", "country": "Liberia", "flag": "🇱🇷"}, {"id": "LY", "country": "Libya", "flag": "🇱🇾"}, {"id": "LI", "country": "Liechtenstein", "flag": "🇱🇮"}, {"id": "LT", "country": "Lithuania", "flag": "🇱🇹"}, {"id": "LU", "country": "Luxembourg", "flag": "🇱🇺"}, {"id": "MG", "country": "Madagascar", "flag": "🇲🇬"}, {"id": "MW", "country": "Malawi", "flag": "🇲🇼"}, {"id": "MY", "country": "Malaysia", "flag": "🇲🇾"}, {"id": "MV", "country": "Maldives", "flag": "🇲🇻"}, {"id": "ML", "country": "Mali", "flag": "🇲🇱"}, {"id": "MT", "country": "Malta", "flag": "🇲🇹"}, {"id": "MH", "country": "Marshall Islands", "flag": "🇲🇭"}, {"id": "MR", "country": "Mauritania", "flag": "🇲🇷"}, {"id": "MU", "country": "Mauritius", "flag": "🇲🇺"}, {"id": "MX", "country": "Mexico", "flag": "🇲🇽"}, {"id": "FM", "country": "Micronesia", "flag": "🇫🇲"}, {"id": "MD", "country": "Moldova", "flag": "🇲🇩"}, {"id": "MC", "country": "Monaco", "flag": "🇲🇨"}, {"id": "MN", "country": "Mongolia", "flag": "🇲🇳"}, {"id": "ME", "country": "Montenegro", "flag": "🇲🇪"}, {"id": "MA", "country": "Morocco", "flag": "🇲🇦"}, {"id": "MZ", "country": "Mozambique", "flag": "🇲🇿"}, {"id": "MM", "country": "Myanmar", "flag": "🇲🇲"}, {"id": "NA", "country": "Namibia", "flag": "🇳🇦"}, {"id": "NR", "country": "Nauru", "flag": "🇳🇷"}, {"id": "NP", "country": "Nepal", "flag": "🇳🇵"}, {"id": "NL", "country": "Netherlands", "flag": "🇳🇱"}, {"id": "NZ", "country": "New Zealand", "flag": "🇳🇿"}, {"id": "NI", "country": "Nicaragua", "flag": "🇳🇮"}, {"id": "NE", "country": "Niger", "flag": "🇳🇪"}, {"id": "NG", "country": "Nigeria", "flag": "🇳🇬"}, {"id": "KP", "country": "North Korea", "flag": "🇰🇵"}, {"id": "MK", "country": "North Macedonia", "flag": "🇲🇰"}, {"id": "NO", "country": "Norway", "flag": "🇳🇴"}, {"id": "OM", "country": "Oman", "flag": "🇴🇲"}, {"id": "PK", "country": "Pakistan", "flag": "🇵🇰"}, {"id": "PW", "country": "Palau", "flag": "🇵🇼"}, {"id": "PS", "country": "Palestine", "flag": "🇵🇸"}, {"id": "PA", "country": "Panama", "flag": "🇵🇦"}, {"id": "PG", "country": "Papua New Guinea", "flag": "🇵🇬"}, {"id": "PY", "country": "Paraguay", "flag": "🇵🇾"}, {"id": "PE", "country": "Peru", "flag": "🇵🇪"}, {"id": "PH", "country": "Philippines", "flag": "🇵🇭"}, {"id": "PL", "country": "Poland", "flag": "🇵🇱"}, {"id": "PT", "country": "Portugal", "flag": "🇵🇹"}, {"id": "QA", "country": "Qatar", "flag": "🇶🇦"}, {"id": "RO", "country": "Romania", "flag": "🇷🇴"}, {"id": "RU", "country": "Russia", "flag": "🇷🇺"}, {"id": "RW", "country": "Rwanda", "flag": "🇷🇼"}, {"id": "KN", "country": "Saint Kitts and Nevis", "flag": "🇰🇳"}, {"id": "LC", "country": "Saint Lucia", "flag": "🇱🇨"}, {"id": "VC", "country": "Saint Vincent", "flag": "🇻🇨"}, {"id": "WS", "country": "Samoa", "flag": "🇼🇸"}, {"id": "SM", "country": "San Marino", "flag": "🇸🇲"}, {"id": "ST", "country": "Sao Tome and Principe", "flag": "🇸🇹"}, {"id": "SA", "country": "Saudi Arabia", "flag": "🇸🇦"}, {"id": "SN", "country": "Senegal", "flag": "🇸🇳"}, {"id": "RS", "country": "Serbia", "flag": "🇷🇸"}, {"id": "SC", "country": "Seychelles", "flag": "🇸🇨"}, {"id": "SL", "country": "Sierra Leone", "flag": "🇸🇱"}, {"id": "SG", "country": "Singapore", "flag": "🇸🇬"}, {"id": "SK", "country": "Slovakia", "flag": "🇸🇰"}, {"id": "SI", "country": "Slovenia", "flag": "🇸🇮"}, {"id": "SB", "country": "Solomon Islands", "flag": "🇸🇧"}, {"id": "SO", "country": "Somalia", "flag": "🇸🇴"}, {"id": "ZA", "country": "South Africa", "flag": "🇿🇦"}, {"id": "KR", "country": "South Korea", "flag": "🇰🇷"}, {"id": "SS", "country": "South Sudan", "flag": "🇸🇸"}, {"id": "ES", "country": "Spain", "flag": "🇪🇸"}, {"id": "LK", "country": "Sri Lanka", "flag": "🇱🇰"}, {"id": "SD", "country": "Sudan", "flag": "🇸🇩"}, {"id": "SR", "country": "Suriname", "flag": "🇸🇷"}, {"id": "SE", "country": "Sweden", "flag": "🇸🇪"}, {"id": "CH", "country": "Switzerland", "flag": "🇨🇭"}, {"id": "SY", "country": "Syria", "flag": "🇸🇾"}, {"id": "TW", "country": "Taiwan", "flag": "🇹🇼"}, {"id": "TJ", "country": "Tajikistan", "flag": "🇹🇯"}, {"id": "TZ", "country": "Tanzania", "flag": "🇹🇿"}, {"id": "TH", "country": "Thailand", "flag": "🇹🇭"}, {"id": "TG", "country": "Togo", "flag": "🇹🇬"}, {"id": "TO", "country": "Tonga", "flag": "🇹🇴"}, {"id": "TT", "country": "Trinidad and Tobago", "flag": "🇹🇹"}, {"id": "TN", "country": "Tunisia", "flag": "🇹🇳"}, {"id": "TR", "country": "Turkey", "flag": "🇹🇷"}, {"id": "TM", "country": "Turkmenistan", "flag": "🇹🇲"}, {"id": "TV", "country": "Tuvalu", "flag": "🇹🇻"}, {"id": "UG", "country": "Uganda", "flag": "🇺🇬"}, {"id": "UA", "country": "Ukraine", "flag": "🇺🇦"}, {"id": "AE", "country": "United Arab Emirates", "flag": "🇦🇪"}, {"id": "GB", "country": "United Kingdom", "flag": "🇬🇧"}, {"id": "US", "country": "United States", "flag": "🇺🇸"}, {"id": "UY", "country": "Uruguay", "flag": "🇺🇾"}, {"id": "UZ", "country": "Uzbekistan", "flag": "🇺🇿"}, {"id": "VU", "country": "Vanuatu", "flag": "🇻🇺"}, {"id": "VA", "country": "Vatican City", "flag": "🇻🇦"}, {"id": "VE", "country": "Venezuela", "flag": "🇻🇪"}, {"id": "VN", "country": "Vietnam", "flag": "🇻🇳"}, {"id": "YE", "country": "Yemen", "flag": "🇾🇪"}, {"id": "ZM", "country": "Zambia", "flag": "🇿🇲"}, {"id": "ZW", "country": "Zimbabwe", "flag": "🇿🇼"}];
-const sym={KE:'KSh ',ZA:'R',NG:'₦',GH:'GH₵',TZ:'TSh ',UG:'USh ',IN:'₹',GB:'£',EU:'€',JP:'¥',CN:'¥'};
-const opts=WORLD_COUNTRIES.map(c=>({...c,symbol:sym[c.id]||'$',month:c.id==='KE'?150:50,live:c.id==='KE',methods:c.id==='KE'?['mobile_money']:['card']}));
+let opts = [];
+let _kingCountriesLoad = null;
+async function loadKingCountries() {
+  if (_kingCountriesLoad) return _kingCountriesLoad;
+  _kingCountriesLoad = fetch('/api/pay/countries', { cache: 'no-store' })
+    .then(r => { if (!r.ok) throw new Error('Could not load countries'); return r.json(); })
+    .then(data => {
+      if (!data.success || !Array.isArray(data.countries)) throw new Error('Invalid countries response');
+      opts = data.countries.map(c => ({ ...c, method: c.method || (c.methods || [])[0] || 'card' }));
+      return opts;
+    })
+    .catch(err => { _kingCountriesLoad = null; console.error('[KING MD countries]', err); throw err; });
+  return _kingCountriesLoad;
+}
 function el(id){return document.getElementById(id)}
 function auth(){return {'Content-Type':'application/json','x-auth-token':(typeof A!=='undefined'&&A.token)||localStorage.getItem('eh_tok')||''}}
-window.kingFilterCountries=function(){const q=(el('kingCountrySearch').value||'').toLowerCase();el('kingCountry').innerHTML=opts.filter(c=>(c.country+' '+c.id).toLowerCase().includes(q)).map(c=>`<option value="${c.id}">${c.flag} ${c.country}${c.live?'':' — Coming soon'}</option>`).join('');kingCountryChanged()};
+window.kingFilterCountries=async function(){try{await loadKingCountries()}catch(_){el('kingCountry').innerHTML='<option value="">Countries unavailable</option>';return}const q=(el('kingCountrySearch').value||'').toLowerCase();el('kingCountry').innerHTML=opts.filter(c=>(c.country+' '+c.id).toLowerCase().includes(q)).map(c=>`<option value="${c.id}">${c.flag} ${c.country}${c.live?'':' — Coming soon'}</option>`).join('');kingCountryChanged()};
 window.kingCountryChanged=function(){const c=opts.find(x=>x.id===el('kingCountry').value)||opts[0],soon=!c.live;el('kingComingSoon').style.display=soon?'block':'none';el('kingComingSoon').textContent=soon?`Coming Soon - ${c.country} is still waiting. Card payment coming soon.`:'';el('kingPayBtn').disabled=soon;el('kingPayBtn').style.opacity=soon?'.5':'1'};
-window.openKingCheckout=function(){el('kingCheckout').style.display='flex';el('kingCountrySearch').value='';kingFilterCountries();el('kingCountry').value='KE';kingCountryChanged();el('kingMpesaNumber').value=(typeof A!=='undefined'&&A.user&&A.user.phone)||''};
+window.openKingCheckout=async function(){el('kingCheckout').style.display='flex';el('kingCountrySearch').value='';await kingFilterCountries();el('kingCountry').value='KE';kingCountryChanged();el('kingMpesaNumber').value=(typeof A!=='undefined'&&A.user&&A.user.phone)||''};
 window.openPayment=window.openKingCheckout;
 window.openBuyCoins=window.openKingCheckout;
 window.kingTapPay=async function(){
