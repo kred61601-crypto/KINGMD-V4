@@ -114,7 +114,7 @@
     var b = s.el, un = $('[data-un]', b), st = $('[data-st]', b);
     un.oninput = function () { clearTimeout(tm); var v = un.value.trim(); if (v === u.username) { st.textContent = ''; valid = true; return; } valid = false;
       if (!/^[a-zA-Z0-9_]{3,20}$/.test(v)) { st.className = 'note err'; st.textContent = '3-20 characters: letters, numbers, underscore only'; return; }
-      st.className = 'note'; st.textContent = 'Checking…'; tm = setTimeout(function () { EH.api('/api/onboarding/check-username?u=' + encodeURIComponent(v), { auth: false }).then(function (r) { var d = r.d; if (d.available) { st.className = 'note okc'; st.textContent = '✓ Available'; valid = true; } else { st.className = 'note err'; st.textContent = d.reason || 'Username taken'; } }); }, 380); };
+      st.className = 'note'; st.textContent = 'Checking…'; tm = setTimeout(function () { EH.api('/api/onboarding/check-username?u=' + encodeURIComponent(v), { auth: false, timeout: 12000 }).then(function (r) { if (un.value.trim() !== v) return; var d = r.d || {}; if (r.ok && typeof d.available === 'boolean' && d.available) { st.className = 'note okc'; st.textContent = '✓ Available'; valid = true; } else { st.className = 'note err'; st.textContent = d.reason || (r.net ? 'Could not check username. Check your connection and try again.' : 'Username already taken'); valid = false; } }); }, 380); };
     $('[data-save]', b).onclick = function (e) {
       var f = $('[data-f]', b).value.trim(), l = $('[data-l]', b).value.trim(), nm = un.value.trim(), bio = $('[data-bio]', b).value;
       if (!f || !l) return EH.toast('Enter your first and last name', 'er'); if (!valid) return EH.toast('Choose an available username', 'er');
