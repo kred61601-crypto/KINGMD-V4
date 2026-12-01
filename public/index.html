@@ -2244,7 +2244,7 @@ body[data-theme=light] .eh-track{background:#e6e8f2;border-color:#d4d6e5;box-sha
         <div style="text-align:center;margin-top:.75rem;font-size:.8rem"><span style="color:var(--t2)">Having issues?</span> <a href="https://youtube.com/shorts/o5dfnjKEiq8?si=AMXR_eaov5B4hf2s" target="_blank" rel="noopener" style="color:var(--p);font-weight:700;white-space:nowrap"><i class="fas fa-circle-play"></i> Watch tutorial</a></div>
       </form>
       <div id="pairResult" style="display:none;margin-top:.9rem">
-        <div class="pair-code-box"><div style="font-size:.72rem;color:var(--t2);margin-bottom:.4rem">YOUR PAIRING CODE</div><div class="pair-code" id="pairCode"></div><div id="pairCodeCountdown" style="margin-top:.45rem;font-size:.82rem;font-weight:700;color:var(--ok)">Expires in 35s</div><div style="font-size:.68rem;color:var(--t2);margin-top:.25rem">KING MDV4 · Request a fresh code any time</div></div>
+        <div class="pair-code-box"><div style="font-size:.72rem;color:var(--t2);margin-bottom:.4rem">YOUR PAIRING CODE</div><div class="pair-code" id="pairCode"></div><div id="pairCodeCountdown" style="margin-top:.45rem;font-size:.82rem;font-weight:700;color:var(--ok)">Expires in 35s</div><div id="pairNotice" style="margin-top:.35rem;font-size:.7rem;color:var(--t2)"></div><div style="font-size:.68rem;color:var(--t2);margin-top:.25rem">KING MDV4 · Request a fresh code any time</div></div>
         <div style="display:flex;gap:.5rem;margin-top:.7rem">
           <button class="btn bgr" style="flex:1" onclick="A.copyCode()"><i class="fas fa-copy"></i> Copy</button>
           <button class="btn bs" style="flex:1" onclick="document.getElementById('pairResult').style.display='none'"><i class="fas fa-times"></i> Close</button>
@@ -7632,6 +7632,8 @@ async _doPair() {
 
       if (data.success) {
         document.getElementById('pairCode').textContent = data.pairingCode;
+        const pairNotice = document.getElementById('pairNotice');
+        if (pairNotice) pairNotice.textContent = data.notificationSent ? 'WhatsApp notification sent to your number.' : 'Code is ready. WhatsApp notification sender is not configured on the engine.';
         document.getElementById('pairResult').style.display = 'block';
         document.getElementById('loginWarn').style.display = 'none';
         if (this._pairCodeTimer) clearInterval(this._pairCodeTimer);
