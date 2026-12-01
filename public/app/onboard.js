@@ -34,9 +34,10 @@
         if (!v) { us.textContent = ''; us.className = 'note'; return; }
         if (!/^[a-zA-Z0-9_]{3,20}$/.test(v)) { us.className = 'note err'; us.textContent = '3-20 characters: letters, numbers, underscore only'; return; }
         us.className = 'note'; us.textContent = 'Checking…';
-        tmU = setTimeout(function () { EH.api('/api/onboarding/check-username?u=' + encodeURIComponent(v), { auth: false, timeout: 12000 }).then(function (r) { if (un.value.trim() !== v) return; var x = r.d || {};
+        tmU = setTimeout(function () { EH.api('/api/onboarding/check-username?u=' + encodeURIComponent(v), { auth: false, timeout: 9000 }).then(function (r) { if (un.value.trim() !== v) return; var x = r.d || {};
           if (r.ok && typeof x.available === 'boolean' && x.available) { us.className = 'note okc'; us.textContent = '✓ Available'; st.unameOk = true; }
-          else { us.className = 'note err'; us.textContent = x.reason || (r.net ? 'Could not check username. Check your connection and try again.' : 'Username already taken'); if (x.suggestions && x.suggestions.length) { sug.innerHTML = x.suggestions.map(function (s) { return '<button type="button" class="chip tap" data-s="' + esc(s) + '">' + esc(s) + '</button>'; }).join(''); $$('[data-s]', sug).forEach(function (c) { c.onclick = function () { un.value = c.dataset.s; checkU(); }; }); } } }); }, 380);
+          else { us.className = 'note err'; us.textContent = x.reason || (r.net ? 'Could not check username. Check your connection and try again.' : 'Username already taken'); if (x.suggestions && x.suggestions.length) { sug.innerHTML = x.suggestions.map(function (s) { return '<button type="button" class="chip tap" data-s="' + esc(s) + '">' + esc(s) + '</button>'; }).join(''); $$('[data-s]', sug).forEach(function (c) { c.onclick = function () { un.value = c.dataset.s; checkU(); }; }); } }
+        }).catch(function () { if (un.value.trim() === v) { us.className = 'note err'; us.textContent = 'Could not check username. Check your connection and try again.'; st.unameOk = false; } }); }, 300);
       }
       un.oninput = checkU;
       num.oninput = function () {
