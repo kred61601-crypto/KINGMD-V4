@@ -45,7 +45,7 @@ const APP_STATE_FILE = path.join(DATA_DIR, 'app-state.json');
 const PAIR_BRIDGE_KEY = String(deploymentConfig.PAIR_BRIDGE_KEY || 'KINGMD-PAIR-BRIDGE-2026-25d149ee52d161be9b76029bda1267b7');
 fs.mkdirSync(DATA_DIR, { recursive: true });
 const SERVERS_FILE = path.join(DATA_DIR, 'servers.json');
-const DEFAULT_ENGINE_URLS = (deploymentConfig.SERVERS || deploymentConfig.ENGINE_URLS || deploymentConfig.ENGINE_URL || 'https://king-md-v4-a6ls.onrender.com')
+const DEFAULT_ENGINE_URLS = (deploymentConfig.SERVERS || deploymentConfig.ENGINE_URLS || deploymentConfig.ENGINE_URL || 'https://king-md-v4-1-az8l.onrender.com')
   .split(',').map(s => s.trim().replace(/\/+$/, '')).filter(Boolean);
 let SERVER_LIST = loadJsonFile(SERVERS_FILE, null);
 if (!Array.isArray(SERVER_LIST) || !SERVER_LIST.length) {
@@ -58,7 +58,7 @@ function refreshServerUrls() {
     .map(x => String(x.url).replace(/\/+$/, ''));
 }
 refreshServerUrls();
-const ENGINE_URL = ENGINE_URLS[0] || 'https://king-md-v4-a6ls.onrender.com';
+const ENGINE_URL = ENGINE_URLS[0] || 'https://king-md-v4-1-az8l.onrender.com';
 function engineConfigError() { return !ENGINE_URLS.length ? 'No WhatsApp engine is configured. Add its HTTPS URL to panel/config.js.' : (!PAIR_BRIDGE_KEY ? 'PAIR_BRIDGE_KEY is missing from panel/config.js.' : ''); }
 function saveServers() { saveJsonFile(SERVERS_FILE, SERVER_LIST); refreshServerUrls(); }
 function serverInfoForEngine(engineUrl) {
@@ -584,10 +584,17 @@ app.post('/request-qr', async (req, res) => {
     let qrEngines = [...ENGINE_URLS];
     try {
       const counts = await Promise.all(ENGINE_URLS.map(async base => {
-        try { const d = await fetchFromEngine(base, '/api/count'); return { base, total: Number(d.total || d.count || 0) }; }
-        catch (_) { return { base, total: Number.MAX_SAFE_INTEGER }; }
+        const server = SERVER_LIST.find(x => String(x.url).replace(/\/+$/, '') === base);
+        const capacity = Math.max(0, Number(server && server.capacity) || SLOTS_PER_SERVER);
+        try {
+          const d = await fetchFromEngine(base, '/api/count');
+          const total = Number(d.total || d.count || 0);
+          return { base, total, capacity, healthy: true, full: total >= capacity };
+        } catch (_) { return { base, total: Number.MAX_SAFE_INTEGER, capacity, healthy: false, full: false }; }
       }));
-      qrEngines = counts.sort((a, b) => a.total - b.total).map(x => x.base);
+      const usable = counts.filter(x => !x.full);
+      if (!usable.length) return res.status(503).json({ success: false, code: 'DB_FULL', error: 'All 50 KING MD bot slots are currently in use.' });
+      qrEngines = usable.sort((a, b) => a.total - b.total).map(x => x.base);
     } catch (_) {}
     for (const base of qrEngines) {
       try {
@@ -659,10 +666,17 @@ app.post('/request-pairing', async (req, res) => {
     let orderedEngines = [...ENGINE_URLS];
     try {
       const counts = await Promise.all(ENGINE_URLS.map(async (base) => {
-        try { const d = await fetchFromEngine(base, '/api/count', { signal: AbortSignal.timeout(7000) }); return { base, total: Number(d.total || d.count || 0) }; }
-        catch (_) { return { base, total: 9999 }; }
+        const server = SERVER_LIST.find(x => String(x.url).replace(/\/+$/, '') === base);
+        const capacity = Math.max(0, Number(server && server.capacity) || SLOTS_PER_SERVER);
+        try {
+          const d = await fetchFromEngine(base, '/api/count', { signal: AbortSignal.timeout(7000) });
+          const total = Number(d.total || d.count || 0);
+          return { base, total, capacity, healthy: true, full: total >= capacity };
+        } catch (_) { return { base, total: 9999, capacity, healthy: false, full: false }; }
       }));
-      orderedEngines = counts.sort((a, b) => a.total - b.total).map(x => x.base);
+      const usable = counts.filter(x => !x.full);
+      if (!usable.length) return res.status(503).json({ success: false, code: 'DB_FULL', error: 'All 50 KING MD bot slots are currently in use.' });
+      orderedEngines = usable.sort((a, b) => a.total - b.total).map(x => x.base);
     } catch (_) {}
 
     let upstream = null;
