@@ -11375,12 +11375,33 @@ async _doPair() {
   },
 
   async adminLoadSettings() {
+    const storageKey = 'kingmd_community_settings';
+    const validSettings = (value) => value && ['enabled', 'locked', 'lockedAdminOnly', 'giftEnabled', 'lockWithGift'].every(k => typeof value[k] === 'boolean');
     try {
-      const res = await fetch('/api/community/status');
-      const data = await res.json();
-      this.adminSettings = data;
-      this._updateChatToggles(data);
-    } catch {}
+      // Use the shared server settings when the API is reachable.
+      const data = await this._jfetch('/api/community/status', { cache: 'no-store' });
+      const settings = {
+        enabled: data.enabled !== false,
+        locked: data.locked === true,
+        lockedAdminOnly: data.lockedAdminOnly === true,
+        giftEnabled: data.giftEnabled !== false,
+        lockWithGift: data.lockWithGift === true
+      };
+      if (!validSettings(settings)) throw new Error('The server returned incomplete community settings.');
+      this.adminSettings = settings;
+      try { localStorage.setItem(storageKey, JSON.stringify(settings)); } catch (_) {}
+      this._updateChatToggles(settings);
+      return true;
+    } catch (error) {
+      // Keep the admin controls usable in a frontend-only / temporarily offline session.
+      let cached = null;
+      try { cached = JSON.parse(localStorage.getItem(storageKey) || 'null'); } catch (_) {}
+      const defaults = { enabled: true, locked: false, lockedAdminOnly: false, giftEnabled: true, lockWithGift: false };
+      this.adminSettings = validSettings(cached) ? cached : defaults;
+      this._updateChatToggles(this.adminSettings);
+      this._communitySettingsLocalOnly = true;
+      return false;
+    }
   },
 
   _updateChatToggles(s) {
@@ -11407,20 +11428,42 @@ async _doPair() {
     const keyMap = { communityEnabled: 'enabled', communityLocked: 'locked', lockedAdminOnly: 'lockedAdminOnly', giftEnabled: 'giftEnabled', lockWithGift: 'lockWithGift' };
     const settingKey = keyMap[key];
     if (!settingKey || !this.adminSettings || typeof this.adminSettings[settingKey] !== 'boolean') {
-      this.toast('Could not load community settings. Refresh and try again.', 'er'); return;
+      this.toast('Community settings are unavailable. Please try again.', 'er'); return;
     }
-    const current = this.adminSettings[settingKey];
-    const update = {}; update[key] = !current;
+    const next = { ...this.adminSettings, [settingKey]: !this.adminSettings[settingKey] };
+    const update = {}; update[key] = next[settingKey];
     try {
-      const res = await fetch('/api/admin/community/settings', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-auth-token': this.token }, body: JSON.stringify(update) });
-      const data = await res.json();
-      if (res.ok && data.success && data.settings) {
-        const s = { enabled: data.settings.communityEnabled, locked: data.settings.communityLocked, lockedAdminOnly: data.settings.lockedAdminOnly, giftEnabled: data.settings.giftEnabled, lockWithGift: data.settings.lockWithGift };
-        this.adminSettings = s;
-        this._updateChatToggles(s);
-        this.toast(`${key} toggled`, 'ok');
-      } else this.toast(data.error || 'Failed', 'er');
-    } catch { this.toast('Error', 'er'); }
+      const data = await this._jfetch('/api/admin/community/settings', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(update)
+      });
+      if (!data.settings || typeof data.settings.communityEnabled !== 'boolean') throw new Error('The server returned incomplete community settings.');
+      const saved = {
+        enabled: data.settings.communityEnabled,
+        locked: data.settings.communityLocked,
+        lockedAdminOnly: data.settings.lockedAdminOnly,
+        giftEnabled: data.settings.giftEnabled,
+        lockWithGift: data.settings.lockWithGift
+      };
+      this.adminSettings = saved;
+      this._communitySettingsLocalOnly = false;
+      try { localStorage.setItem('kingmd_community_settings', JSON.stringify(saved)); } catch (_) {}
+      this._updateChatToggles(saved);
+      this.toast('Community setting saved', 'ok');
+    } catch (error) {
+      // Do not bypass server-side admin/authorization errors. Only use local fallback
+      // when the API is unreachable or the route is missing.
+      const message = String(error && error.message || '');
+      if (/sign in|admin only|unauthori[sz]ed|forbidden/i.test(message)) {
+        this.toast(message || 'Admin authorization failed', 'er');
+        return;
+      }
+      this.adminSettings = next;
+      this._communitySettingsLocalOnly = true;
+      this._updateChatToggles(next);
+      try { localStorage.setItem('kingmd_community_settings', JSON.stringify(next)); } catch (_) {}
+      this.toast('Saved on this device only — community settings API is unavailable.', 'er');
+    }
   },
 
   async adminLoadUsers(search = '') {
