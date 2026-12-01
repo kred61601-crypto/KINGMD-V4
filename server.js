@@ -35,28 +35,33 @@ app.use((req, res, next) => {
 app.use(express.static(path.join(__dirname, 'public')));
 
 const PORT = process.env.PORT || 10000;
-const APP_URL = String(deploymentConfig.APP_URL || (process.env.VERCEL_URL ? 'https://' + process.env.VERCEL_URL : 'https://king-md-v4.vercel.app')).replace(/\/+$/, '');
+const APP_URL = String(deploymentConfig.APP_URL || (process.env.VERCEL_URL ? 'https://' + process.env.VERCEL_URL : 'https://kingmdv4.vercel.app')).replace(/\/+$/, '');
 // Built-in testing secret: signup/login work immediately without Vercel env vars. Replace with a private secret before public production use.
 const JWT_SECRET = String(deploymentConfig.JWT_SECRET || 'KINGMD-WEBSITE-SESSION-SECRET-2026-7d87fd1b740f3cc5f7be31b5253852c5');
 const DATA_DIR = String(deploymentConfig.DATA_DIR || (process.env.VERCEL ? path.join('/tmp', 'king-md-data') : path.join(__dirname, 'data')));
 const USERS_FILE = path.join(DATA_DIR, 'users.json');
 const BOTS_FILE = path.join(DATA_DIR, 'bots.json');
 const APP_STATE_FILE = path.join(DATA_DIR, 'app-state.json');
-const PAIR_BRIDGE_KEY = String(deploymentConfig.PAIR_BRIDGE_KEY || 'KINGMD-PAIR-BRIDGE-2026-25d149ee52d161be9b76029bda1267b7');
+const PAIR_BRIDGE_KEY = String(deploymentConfig.PAIR_BRIDGE_KEY || 'xuAR_z5HdEeQWdwgItBQMa8FNMVNMpHJ_S0OUZeG2rnhO5ckpsuxf3pdCyo51G5t');
 fs.mkdirSync(DATA_DIR, { recursive: true });
 const SERVERS_FILE = path.join(DATA_DIR, 'servers.json');
-const DEFAULT_ENGINE_URLS = (deploymentConfig.SERVERS || deploymentConfig.ENGINE_URLS || deploymentConfig.ENGINE_URL || 'https://king-md-v4-1-az8l.onrender.com,https://king-md-v4.onrender.com')
-  .split(',').map(s => s.trim().replace(/\/+$/, '')).filter(Boolean);
-const CONFIGURED_SLOT_CAPACITY = Number(deploymentConfig.SLOTS_PER_SERVER || 25);
-let SERVER_LIST = loadJsonFile(SERVERS_FILE, null);
-// Reconcile stale local/Vercel /tmp registries against the two configured Render URLs.
-// Old persisted registries could contain only one (or an obsolete/fake) engine URL;
-// do not let that silently override config.js on the next cold/warm function start.
-const savedServers = Array.isArray(SERVER_LIST) ? SERVER_LIST : [];
-SERVER_LIST = DEFAULT_ENGINE_URLS.map((url, i) => {
-  const existing = savedServers.find(x => String(x && x.url || '').replace(/\/+$/, '').toLowerCase() === url.toLowerCase());
-  return existing ? { ...existing, id: 'server-' + (i + 1), name: 'KING MD Server ' + (i + 1), url, capacity: CONFIGURED_SLOT_CAPACITY, enabled: true }
-    : { id: 'server-' + (i + 1), name: 'KING MD Server ' + (i + 1), url, capacity: CONFIGURED_SLOT_CAPACITY, enabled: true, createdAt: new Date().toISOString() };
+const DEFAULT_ENGINE_URLS = (deploymentConfig.SERVERS || deploymentConfig.ENGINE_URLS || deploymentConfig.ENGINE_URL || '')
+  .split(',').map(s => s.trim().replace(/\/+$/, '')).filter((url, i, all) => /^https:\/\//i.test(url) && all.indexOf(url) === i);
+const CONFIGURED_SLOTS_PER_SERVER = Math.max(1, Number(deploymentConfig.SLOTS_PER_SERVER || 25));
+const savedServerList = loadJsonFile(SERVERS_FILE, null);
+// The two URLs in config.js are authoritative. This deliberately replaces stale
+// server lists from earlier deployments instead of silently keeping one old server.
+let SERVER_LIST = DEFAULT_ENGINE_URLS.map((url, i) => {
+  const old = Array.isArray(savedServerList) ? savedServerList.find(x => String(x && x.url || '').replace(/\/+$/, '') === url) : null;
+  return {
+    ...(old || {}),
+    id: 'server-' + (i + 1),
+    name: 'KING MD Server ' + (i + 1),
+    url,
+    capacity: CONFIGURED_SLOTS_PER_SERVER,
+    enabled: true,
+    createdAt: old && old.createdAt || new Date().toISOString()
+  };
 });
 saveJsonFile(SERVERS_FILE, SERVER_LIST);
 let ENGINE_URLS = [];
@@ -65,8 +70,8 @@ function refreshServerUrls() {
     .map(x => String(x.url).replace(/\/+$/, ''));
 }
 refreshServerUrls();
-const ENGINE_URL = ENGINE_URLS[0] || 'https://king-md-v4-1-az8l.onrender.com';
-function engineConfigError() { return !ENGINE_URLS.length ? 'No WhatsApp engine is configured. Add its HTTPS URL to panel/config.js.' : (!PAIR_BRIDGE_KEY ? 'PAIR_BRIDGE_KEY is missing from panel/config.js.' : ''); }
+const ENGINE_URL = ENGINE_URLS[0] || '';
+function engineConfigError() { return !ENGINE_URLS.length ? 'No WhatsApp engine is configured in config.js.' : (!PAIR_BRIDGE_KEY ? 'PAIR_BRIDGE_KEY is missing from config.js.' : ''); }
 function saveServers() { saveJsonFile(SERVERS_FILE, SERVER_LIST); refreshServerUrls(); }
 function serverInfoForEngine(engineUrl) {
   const usedUrl = String(engineUrl || '').replace(/\/+$/, '');
@@ -87,7 +92,7 @@ function serverStatsConfig() {
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 3 * 1024 * 1024 } });
 const SECRET = JWT_SECRET || crypto.randomBytes(48).toString('hex');
 
-const SLOTS_PER_SERVER = Number(deploymentConfig.SLOTS_PER_SERVER || 25);
+const SLOTS_PER_SERVER = Number(deploymentConfig.SLOTS_PER_SERVER || 15);
 
 const FREE_SLOTS = 3;
 const PREMIUM_SLOTS = 6;
@@ -203,17 +208,8 @@ async function fetchFromEngine(base, route, options) {
 
 async function engineFetch(route, options) {
   let lastErr = null;
-  const opts = options || {};
-  let number = String((String(route).match(/\/api\/session\/(\d{8,15})/) || [])[1] || '');
-  if (!number && typeof opts.body === 'string') {
-    try { const body = JSON.parse(opts.body); number = normalizePhone(body.number || body.phoneNumber || ''); } catch (_) {}
-  }
-  const ownerRecord = number && botRecords.find(b => normalizePhone(b.number) === number && b.engine);
-  const preferred = ownerRecord && String(ownerRecord.engine).replace(/\/+$/, '');
-  const ordered = preferred && ENGINE_URLS.includes(preferred)
-    ? [preferred, ...ENGINE_URLS.filter(base => base !== preferred)] : [...ENGINE_URLS];
-  for (const base of ordered) {
-    try { return await fetchFromEngine(base, route, opts); }
+  for (const base of ENGINE_URLS) {
+    try { return await fetchFromEngine(base, route, options); }
     catch (e) {
       lastErr = e;
       if (e.status === 409 || e.status === 400) throw e;
@@ -237,13 +233,13 @@ async function getRealEngineNumbers() {
     if (Array.isArray(d.numbers)) numbers.push(...d.numbers.map(normalizePhone));
     else if (d.bots && typeof d.bots === 'object') numbers.push(...Object.keys(d.bots).map(normalizePhone));
   }
-  if (numbers.length) return [...new Set(numbers.filter(n => /^\d{8,15}$/.test(n)))];
-  try {
-    const all2 = await engineFetchAll('/api/status');
-    for (const d of all2) if (d.bots) numbers.push(...Object.keys(d.bots).map(normalizePhone));
-    if (numbers.length) return [...new Set(numbers.filter(n => /^\d{8,15}$/.test(n)))];
-  } catch {}
-  return null;
+  // At least one engine answered its authenticated count endpoint. An empty
+  // list is authoritative: do not fall back to stale website-side bot records.
+  if (all.length) return [...new Set(numbers.filter(n => /^\d{8,15}$/.test(n)))];
+  const all2 = await engineFetchAll('/api/status');
+  for (const d of all2) if (d.bots) numbers.push(...Object.keys(d.bots).map(normalizePhone));
+  if (all2.length) return [...new Set(numbers.filter(n => /^\d{8,15}$/.test(n)))];
+  return null; // no engine answered; preserve last-known records only in this case
 }
 
 async function syncBotRecordsWithEngine() {
@@ -587,7 +583,12 @@ app.post('/request-qr', async (req, res) => {
     return res.status(403).json({ success: false, error: 'Pairing request expired or invalid. Refresh and try again.' });
   }
   const deviceId = String(body.deviceId || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 100);
+  const phoneNumber = normalizePhone(body.phoneNumber || '');
   if (deviceId.length < 8) return res.status(400).json({ success: false, error: 'Invalid device session. Refresh and try again.' });
+  if (!/^\d{8,15}$/.test(phoneNumber)) return res.status(400).json({ success: false, error: 'Enter a valid WhatsApp number with country code for QR linking.' });
+  if (botRecords.some(b => normalizePhone(b.number) === phoneNumber && b.state === 'online')) {
+    return res.status(409).json({ success: false, code: 'ALREADY_CONNECTED', error: 'This number is already connected.' });
+  }
   const account = currentUser(req);
   if (account) {
     const myUnique = uniqueBots(botRecords.filter(b => b.ownerId === account.id));
@@ -597,25 +598,24 @@ app.post('/request-qr', async (req, res) => {
   if (botSettings && botSettings.botCommands === false) return res.status(403).json({ success: false, error: 'Bot commands are turned OFF by the owner.' });
   try {
     let lastError = 'QR engine is unavailable.';
-    let qrEngines = [...ENGINE_URLS];
-    try {
-      const counts = await Promise.all(ENGINE_URLS.map(async base => {
-        const server = SERVER_LIST.find(x => String(x.url).replace(/\/+$/, '') === base);
-        const capacity = Math.max(0, Number(server && server.capacity) || SLOTS_PER_SERVER);
-        try {
-          const d = await fetchFromEngine(base, '/api/count');
-          const total = Number(d.total || d.count || 0);
-          return { base, total, capacity, healthy: true, full: total >= capacity };
-        } catch (_) { return { base, total: Number.MAX_SAFE_INTEGER, capacity, healthy: false, full: false }; }
-      }));
-      const usable = counts.filter(x => !x.full);
-      if (!usable.length) return res.status(503).json({ success: false, code: 'DB_FULL', error: 'All 50 KING MD bot slots are currently in use.' });
-      const tieStart = usable.length ? parseInt(crypto.createHash('sha256').update(deviceId).digest('hex').slice(0, 8), 16) % usable.length : 0;
-      qrEngines = usable.map((x, i) => ({ ...x, tieRank: (i - tieStart + usable.length) % usable.length })).sort((a, b) => a.total - b.total || a.tieRank - b.tieRank).map(x => x.base);
-    } catch (_) {}
+    const qrCounts = await Promise.all(ENGINE_URLS.map(async base => {
+      const server = SERVER_LIST.find(x => String(x.url).replace(/\/+$/, '') === base);
+      const capacity = Math.max(1, Number(server && server.capacity || CONFIGURED_SLOTS_PER_SERVER));
+      try {
+        const d = await fetchFromEngine(base, '/api/count', { signal: AbortSignal.timeout(10000) });
+        return { base, total: Math.max(0, Number(d.total ?? d.count ?? 0) || 0), capacity, healthy: true };
+      } catch (error) { return { base, total: 0, capacity, healthy: false, error: error.message || 'Health check failed' }; }
+    }));
+    const qrEngines = qrCounts.filter(x => x.healthy && x.total < x.capacity)
+      .sort((a, b) => (a.total / a.capacity) - (b.total / b.capacity)).map(x => x.base);
+    if (!qrEngines.length) {
+      const allDown = qrCounts.every(x => !x.healthy);
+      return res.status(allDown ? 502 : 409).json({ success: false,
+        error: allDown ? 'Neither KING MD engine is reachable using the configured bridge key.' : 'Both KING MD servers are at their 25-slot capacity.' });
+    }
     for (const base of qrEngines) {
       try {
-        const upstream = await fetch(base + '/api/qr?deviceId=' + encodeURIComponent(deviceId), {
+        const upstream = await fetch(base + '/api/qr?number=' + encodeURIComponent(phoneNumber) + '&deviceId=' + encodeURIComponent(deviceId), {
           method: 'GET', headers: { 'x-pair-bridge-key': PAIR_BRIDGE_KEY }, signal: AbortSignal.timeout(30000)
         });
         const data = await upstream.json().catch(() => ({}));
@@ -680,22 +680,28 @@ app.post('/request-pairing', async (req, res) => {
     return res.status(403).json({ success: false, error: 'Bot commands are turned OFF by the owner.' });
   }
   try {
-    let orderedEngines = [...ENGINE_URLS];
-    try {
-      const counts = await Promise.all(ENGINE_URLS.map(async (base) => {
-        const server = SERVER_LIST.find(x => String(x.url).replace(/\/+$/, '') === base);
-        const capacity = Math.max(0, Number(server && server.capacity) || SLOTS_PER_SERVER);
-        try {
-          const d = await fetchFromEngine(base, '/api/count', { signal: AbortSignal.timeout(7000) });
-          const total = Number(d.total || d.count || 0);
-          return { base, total, capacity, healthy: true, full: total >= capacity };
-        } catch (_) { return { base, total: 9999, capacity, healthy: false, full: false }; }
-      }));
-      const usable = counts.filter(x => !x.full);
-      if (!usable.length) return res.status(503).json({ success: false, code: 'DB_FULL', error: 'All 50 KING MD bot slots are currently in use.' });
-      const tieStart = usable.length ? parseInt(crypto.createHash('sha256').update(phoneNumber).digest('hex').slice(0, 8), 16) % usable.length : 0;
-      orderedEngines = usable.map((x, i) => ({ ...x, tieRank: (i - tieStart + usable.length) % usable.length })).sort((a, b) => a.total - b.total || a.tieRank - b.tieRank).map(x => x.base);
-    } catch (_) {}
+    const counts = await Promise.all(ENGINE_URLS.map(async (base) => {
+      const server = SERVER_LIST.find(x => String(x.url).replace(/\/+$/, '') === base);
+      const capacity = Math.max(1, Number(server && server.capacity || CONFIGURED_SLOTS_PER_SERVER));
+      try {
+        const d = await fetchFromEngine(base, '/api/count', { signal: AbortSignal.timeout(10000) });
+        return { base, total: Math.max(0, Number(d.total ?? d.count ?? 0) || 0), capacity, healthy: true };
+      } catch (error) {
+        return { base, total: 0, capacity, healthy: false, error: error.message || 'Health check failed' };
+      }
+    }));
+    const orderedEngines = counts
+      .filter(x => x.healthy && x.total < x.capacity)
+      .sort((a, b) => (a.total / a.capacity) - (b.total / b.capacity))
+      .map(x => x.base);
+    if (!orderedEngines.length) {
+      const allDown = counts.every(x => !x.healthy);
+      return res.status(allDown ? 502 : 409).json({
+        success: false,
+        code: allDown ? 'ENGINES_UNAVAILABLE' : 'NO_SERVER_CAPACITY',
+        error: allDown ? 'Neither KING MD engine is reachable using the configured bridge key.' : 'Both KING MD servers are at their 25-slot capacity.'
+      });
+    }
 
     let upstream = null;
     let data = null;
@@ -779,19 +785,37 @@ app.post('/request-pairing', async (req, res) => {
 // ===== HEALTH =====
 app.get('/api/health', (req, res) => res.json({ status: 'ok', service: 'KING MD V4', deployment: process.env.VERCEL ? 'vercel' : 'node', engineConfigured: ENGINE_URLS.length > 0, bridgeKeyConfigured: Boolean(PAIR_BRIDGE_KEY), engineCount: ENGINE_URLS.length }));
 app.get('/health', (req, res) => res.json({ status: 'ok', service: 'KING MD V4', engineConfigured: ENGINE_URLS.length > 0, bridgeKeyConfigured: Boolean(PAIR_BRIDGE_KEY), engineCount: ENGINE_URLS.length }));
-// Live diagnostic endpoint: shows which of the two configured Render engines
-// actually answers the authenticated count request, without exposing bridge keys.
+
+// Live diagnostics: checks both configured Render engines using the same bridge
+// authentication that pairing requests use. Counts are sourced from the engines.
 app.get('/api/engine-health', async (req, res) => {
-  const results = await Promise.all(ENGINE_URLS.map(async (url, index) => {
-    const configured = SERVER_LIST.find(x => String(x.url || '').replace(/\/+$/, '') === url);
+  const servers = await Promise.all(SERVER_LIST.map(async (server, index) => {
+    const capacity = Math.max(1, Number(server.capacity || CONFIGURED_SLOTS_PER_SERVER));
     try {
-      const data = await fetchFromEngine(url, '/api/count', { signal: AbortSignal.timeout(9000) });
-      return { server: index + 1, url, healthy: true, sessions: Number(data.total || data.count || 0), capacity: Number(configured && configured.capacity || SLOTS_PER_SERVER) };
+      const [health, count] = await Promise.all([
+        fetchFromEngine(server.url, '/health', { signal: AbortSignal.timeout(10000) }),
+        fetchFromEngine(server.url, '/api/count', { signal: AbortSignal.timeout(10000) })
+      ]);
+      const used = Math.max(0, Number(count.total ?? count.count ?? 0) || 0);
+      return { id: server.id, name: server.name, url: server.url, serverNumber: index + 1,
+        online: health.alive === true || health.status === 'ok', health: health.status || 'unknown',
+        botState: health.botState || 'unknown', sessions: used, capacity,
+        availableSlots: Math.max(0, capacity - used) };
     } catch (error) {
-      return { server: index + 1, url, healthy: false, error: error.message || 'Engine unavailable', capacity: Number(configured && configured.capacity || SLOTS_PER_SERVER) };
+      return { id: server.id, name: server.name, url: server.url, serverNumber: index + 1,
+        online: false, health: 'error', sessions: null, capacity, availableSlots: 0,
+        error: error.message || 'Engine health request failed' };
     }
   }));
-  res.json({ success: true, configuredServers: ENGINE_URLS.length, healthyServers: results.filter(x => x.healthy).length, totalSlots: results.reduce((n, x) => n + x.capacity, 0), servers: results });
+  const onlineServers = servers.filter(x => x.online).length;
+  const countsKnown = servers.every(x => x.sessions !== null);
+  const usedSlots = countsKnown ? servers.reduce((n, x) => n + x.sessions, 0) : null;
+  const totalSlots = servers.reduce((n, x) => n + x.capacity, 0);
+  res.status(onlineServers === servers.length ? 200 : 502).json({
+    success: onlineServers === servers.length, totalServers: servers.length, onlineServers,
+    totalSlots, usedSlots, availableSlots: countsKnown ? Math.max(0, totalSlots - usedSlots) : null,
+    servers
+  });
 });
 
 // ===== AUTH =====
@@ -1622,9 +1646,11 @@ app.get('/sessions', async (req, res) => {
   const stats = await calcStatsLive();
   try {
     const fleet = await readFleetStatus();
+    const authoritativeNumbers = await getRealEngineNumbers();
+    const actualSet = authoritativeNumbers === null ? null : new Set(authoritativeNumbers);
     botRecords.forEach(b => { if (fleet.bots[normalizePhone(b.number)]) b.state = fleet.bots[normalizePhone(b.number)].state; });
     saveJsonFile(BOTS_FILE, botRecords);
-    const sessions = uniqueBots().map(b => ({
+    const sessions = uniqueBots().filter(b => actualSet === null || actualSet.has(normalizePhone(b.number))).map(b => ({
       number: normalizePhone(b.number), phoneNumber: normalizePhone(b.number),
       connected: fleet.bots[normalizePhone(b.number)] ? fleet.bots[normalizePhone(b.number)].connected : normalizeBotState(b.state) === 'online',
       state: fleet.bots[normalizePhone(b.number)] ? fleet.bots[normalizePhone(b.number)].state : normalizeBotState(b.state),
@@ -1633,7 +1659,7 @@ app.get('/sessions', async (req, res) => {
     const alive = sessions.filter(x => x.connected).length;
     const admin = currentUser(req) && (currentUser(req).isAdmin || isOwner(currentUser(req).email, currentUser(req).phone));
     res.json({
-      success: true, total: sessions.length, botsPaired: sessions.length, availableSlots: stats.availableSlots,
+      success: true, total: stats.total, botsPaired: stats.total, availableSlots: stats.availableSlots,
       serverStats: { detectedServers: serverStatsConfig().totalServers, serversLeft: stats.availableSlots, loadingServers: 0, readyServers: serverStatsConfig().activeServers },
       ...(admin ? { sessions, totalAlive: alive } : {})
     });
@@ -1644,7 +1670,7 @@ app.get('/sessions', async (req, res) => {
       connected: normalizeBotState(b.state) === 'online', state: normalizeBotState(b.state), ownerId: b.ownerId
     }));
     res.status(502).json({
-      success: false, total: sessions.length, botsPaired: sessions.length, availableSlots: stats.availableSlots,
+      success: false, total: stats.total, botsPaired: stats.total, availableSlots: stats.availableSlots,
       serverStats: { detectedServers: serverStatsConfig().totalServers, serversLeft: stats.availableSlots, loadingServers: 0, readyServers: 0 },
       ...(admin ? { sessions } : {}), statusUnavailable: true, error: e.message, elapsedMs: Date.now() - started
     });
