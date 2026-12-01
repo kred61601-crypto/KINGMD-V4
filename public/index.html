@@ -2341,7 +2341,7 @@ body[data-theme=light] .eh-track{background:#e6e8f2;border-color:#d4d6e5;box-sha
 <div class="page" id="page-profile">
   <div class="wrap">
     <div class="card">
-      <div class="cov" id="profCover"><img id="profCoverImg" src="" style="display:none;width:100%;height:100%;object-fit:cover;position:absolute;inset:0"><div class="cov-btn"><button type="button" onclick="document.getElementById('coverFile').click()"><i class="fas fa-camera"></i> Cover</button><button type="button" id="profCoverRm" style="display:none" onclick="A.removeCover()" title="Remove cover"><i class="fas fa-trash"></i></button></div><input type="file" id="coverFile" accept="image/*" style="display:none" onchange="A.uploadCover(this)"></div>
+      <div class="cov" id="profCover"><img id="profCoverImg" src="" style="display:none;width:100%;height:100%;object-fit:cover;position:absolute;inset:0"><div class="cov-btn"><button type="button" onclick="document.getElementById('coverFile').click()"><i class="fas fa-camera"></i> Cover</button><label title="Choose profile background color" style="display:inline-flex;align-items:center;gap:4px;padding:5px 8px;background:rgba(0,0,0,.55);color:#fff;border-radius:6px;font-size:12px">Color <input type="color" value="#202536" onchange="A.setProfileBackgroundColor(this.value)" style="width:24px;height:22px;border:0;background:transparent;padding:0"></label><button type="button" id="profCoverRm" style="display:none" onclick="A.removeCover()" title="Remove cover"><i class="fas fa-trash"></i></button></div><input type="file" id="coverFile" accept="image/*" style="display:none" onchange="A.uploadCover(this)"></div>
       <div class="prof-head ov">
         <div class="av-wrap"><div class="av" id="profAv"><img id="profAvImg" src="" style="display:none;width:100%;height:100%;object-fit:cover;border-radius:50%"><i class="fas fa-user" id="profAvIcon"></i></div><button class="av-cam" onclick="document.getElementById('photoFile').click()"><i class="fas fa-camera"></i></button><input type="file" id="photoFile" accept="image/*" style="display:none" onchange="A.uploadPhoto(this)"></div>
         <div class="prof-info"><div class="u-nm"><span id="profName">–</span><button class="u-edit" onclick="A.openEditProfile()" title="Edit name &amp; username"><i class="fas fa-pencil-alt"></i></button></div><div class="u-handle" id="profHandle"></div><div class="prof-badge-row" style="margin-top:.4rem"><span id="profVerified" style="display:none" class="badge b-blue"></span><span id="profProBadge" style="display:none;cursor:pointer" class="badge b-gold" onclick="A.openPremiumCard()" title="View your Premium"></span><span id="profAdmin" style="display:none" class="badge b-y"><i class="fas fa-shield-alt"></i> Admin</span></div></div>
@@ -2421,12 +2421,20 @@ body[data-theme=light] .eh-track{background:#e6e8f2;border-color:#d4d6e5;box-sha
   function showSaved(){
     var u = (window.A && A.user) || {};
     var key = u.username || u._id || localStorage.getItem('king_last_user') || 'guest';
-    var av = u.avatar || localStorage.getItem('king_dp_'+key) || localStorage.getItem('king_dp');
-    var cov = u.cover || localStorage.getItem('king_cover_'+key) || localStorage.getItem('king_cover');
+    var av = u.photo || u.avatar || localStorage.getItem('kingmd_dp_'+key) || localStorage.getItem('kingmd_dp') || localStorage.getItem('king_dp_'+key) || localStorage.getItem('king_dp');
+    var cov = u.cover || localStorage.getItem('kingmd_bg_'+key) || localStorage.getItem('kingmd_bg') || localStorage.getItem('king_cover_'+key) || localStorage.getItem('king_cover');
     var avImg = document.getElementById('profAvImg'), avIcon = document.getElementById('profAvIcon');
-    if(av && avImg){ avImg.src = av; avImg.style.display='block'; if(avIcon) avIcon.style.display='none'; }
+    if(av && avImg){ avImg.src = av; avImg.onerror=function(){ this.style.display='none'; if(avIcon) avIcon.style.display=''; }; avImg.style.display='block'; if(avIcon) avIcon.style.display='none'; }
     var covImg = document.getElementById('profCoverImg');
     if(cov && covImg){ covImg.src = cov; covImg.style.display='block'; var rm=document.getElementById('profCoverRm'); if(rm) rm.style.display='block'; }
+    var cover=document.getElementById('profCover'); if(cover && !cov){ var color=localStorage.getItem('kingmd_bg_color'); if(color) cover.style.backgroundColor=color; }
+  }
+  function photoBlob(file){
+    return new Promise(function(resolve,reject){
+      var src=URL.createObjectURL(file), img=new Image();
+      img.onload=function(){ URL.revokeObjectURL(src); var max=512, scale=Math.min(1,max/Math.max(img.naturalWidth,img.naturalHeight)); var canvas=document.createElement('canvas'); canvas.width=Math.max(1,Math.round(img.naturalWidth*scale)); canvas.height=Math.max(1,Math.round(img.naturalHeight*scale)); var ctx=canvas.getContext('2d'); if(!ctx) return reject(new Error('Image processing unavailable')); ctx.drawImage(img,0,0,canvas.width,canvas.height); canvas.toBlob(function(blob){ blob?resolve(blob):reject(new Error('Image compression failed')); },'image/jpeg',.82); };
+      img.onerror=function(){ URL.revokeObjectURL(src); reject(new Error('Image could not be opened')); }; img.src=src;
+    });
   }
   function coverBlob(file){
     return new Promise(function(resolve,reject){
@@ -2447,7 +2455,7 @@ body[data-theme=light] .eh-track{background:#e6e8f2;border-color:#d4d6e5;box-sha
   }
   function saveFile(input, type){
     var file = input.files[0]; if(!file) return;
-    var prepare = type === 'cover' ? coverBlob(file) : Promise.resolve(file);
+    var prepare = type === 'cover' ? coverBlob(file) : photoBlob(file);
     prepare.then(function(uploadFile){
       var reader = new FileReader();
       reader.onload = function(e){
@@ -2455,29 +2463,10 @@ body[data-theme=light] .eh-track{background:#e6e8f2;border-color:#d4d6e5;box-sha
         var u = (window.A && A.user) || {};
         var key = u.username || u._id || localStorage.getItem('king_last_user') || 'guest';
         if(!A.user) A.user = {};
-        if(type === 'photo') A.user.avatar = url; else A.user.cover = url;
-        try{ localStorage.setItem(type==='photo' ? 'king_dp_'+key : 'king_cover_'+key, url); localStorage.setItem(type==='photo' ? 'king_dp' : 'king_cover', url); }catch(err){}
+        if(type === 'photo') { A.user.photo = url; A.user.avatar = url; } else { A.user.cover = url; A.user.hasCover = true; }
+        try{ localStorage.setItem(type==='photo' ? 'kingmd_dp_'+key : 'kingmd_bg_'+key, url); localStorage.setItem(type==='photo' ? 'kingmd_dp' : 'kingmd_bg', url); localStorage.setItem(type==='photo' ? 'king_dp_'+key : 'king_cover_'+key, url); localStorage.setItem(type==='photo' ? 'king_dp' : 'king_cover', url); localStorage.setItem('kingmd_user', JSON.stringify(A.user)); localStorage.setItem('eh_usr', JSON.stringify(A.user)); var email=localStorage.getItem('kingmd_email'), accounts=JSON.parse(localStorage.getItem('kingmd_accounts')||'{}'); if(email && accounts[email]){ accounts[email].user=A.user; localStorage.setItem('kingmd_accounts',JSON.stringify(accounts)); } }catch(err){}
         showSaved();
-        try{
-          var fd = new FormData();
-          fd.append(type==='photo' ? 'photo' : 'cover', uploadFile, type === 'cover' ? 'cover.jpg' : (file.name || 'photo'));
-          var token = localStorage.getItem('king_token')||localStorage.getItem('token')||'';
-          fetch(type==='photo' ? '/api/profile/photo' : '/api/profile/cover', { method:'POST', headers:{ 'Authorization':'Bearer '+token }, body: fd })
-            .then(function(r){ return r.json().catch(function(){return {};}).then(function(d){ return { ok:r.ok, data:d }; }); })
-            .then(function(result){
-              var d = result.data || {}, k = d.avatar || d.cover;
-              if(!result.ok || !d.success || !k){
-                var msg = d.error || (!token ? 'Sign in to upload a profile image.' : 'Upload failed. Check your connection and try again.');
-                if(A.toast) A.toast(msg, 'er'); else alert(msg);
-                return;
-              }
-              try{ localStorage.setItem(type==='photo' ? 'king_dp_'+key : 'king_cover_'+key, k); }catch(e){}
-              if(A.user){ if(type==='photo') A.user.avatar=k; else A.user.cover=k; }
-              showSaved();
-              if(A.toast) A.toast(type === 'cover' ? 'Cover photo uploaded.' : 'Profile photo uploaded.', 'ok');
-            })
-            .catch(function(){ if(A.toast) A.toast('Upload failed. Check your connection and try again.', 'er'); });
-        }catch(e){ if(A.toast) A.toast('Upload failed. Please try again.', 'er'); }
+        if(A.toast) A.toast(type === 'cover' ? 'Background picture saved on this device.' : 'Profile picture saved on this device.', 'ok');
       };
       reader.onerror = function(){ if(A.toast) A.toast('The selected image could not be read.', 'er'); };
       reader.readAsDataURL(uploadFile);
@@ -2493,11 +2482,11 @@ body[data-theme=light] .eh-track{background:#e6e8f2;border-color:#d4d6e5;box-sha
   A.uploadCover = function(input){ saveFile(input, 'cover'); };
   A.removeCover = function(){
     var u = (window.A && A.user) || {}; var key = u.username || u._id || localStorage.getItem('king_last_user') || 'guest';
-    localStorage.removeItem('king_cover_'+key); localStorage.removeItem('king_cover');
-    if(A.user) A.user.cover='';
+    localStorage.removeItem('kingmd_bg_'+key); localStorage.removeItem('kingmd_bg'); localStorage.removeItem('kingmd_bg_color'); localStorage.removeItem('king_cover_'+key); localStorage.removeItem('king_cover');
+    if(A.user) { A.user.cover=''; A.user.hasCover=false; try{ localStorage.setItem('kingmd_user',JSON.stringify(A.user)); localStorage.setItem('eh_usr',JSON.stringify(A.user)); }catch(e){} }
     var c=document.getElementById('profCoverImg'); if(c) c.style.display='none';
     var rm=document.getElementById('profCoverRm'); if(rm) rm.style.display='none';
-    try{ var token=localStorage.getItem('king_token')||localStorage.getItem('token')||''; fetch('/api/profile/cover',{method:'DELETE',headers:{'Authorization':'Bearer '+token}}).catch(function(){}); }catch(e){}
+    if(A.toast) A.toast('Profile background removed.', 'ok');
   };
   var oldShow = A.showProfile;
   A.showProfile = function(){ if(oldShow) oldShow.apply(this, arguments); setTimeout(showSaved, 50); };
@@ -3843,8 +3832,8 @@ try { const _m = location.hash.match(/^#eh_tok=([^&]+)/); if (_m) { if (!localSt
 // KING MD V4 App - Full working version
 // ══════════════════════════════════════════
 const A = {
-  token: localStorage.getItem('eh_tok') || null,
-  user: JSON.parse(localStorage.getItem('eh_usr') || 'null'),
+  token: localStorage.getItem('kingmd_token') || localStorage.getItem('eh_tok') || null,
+  user: (() => { try { return JSON.parse(localStorage.getItem('kingmd_user') || localStorage.getItem('eh_usr') || 'null'); } catch (_) { return null; } })(),
   theme: localStorage.getItem('eh_th') || 'dark',
   accentColor: (() => {
     // One-time cleanup: a brief default-color bug wrote 'blue' into every
@@ -5596,7 +5585,7 @@ const A = {
     localStorage.setItem('eh_balhidden', next ? '1' : '0');
     if (this.user) {
       this.user.hideBalance = next;
-      localStorage.setItem('eh_usr', JSON.stringify(this.user));
+      localStorage.setItem('eh_usr', JSON.stringify(this.user)); localStorage.setItem('kingmd_user', JSON.stringify(this.user));
       fetch('/api/profile/privacy', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-auth-token': this.token }, body: JSON.stringify({ hideBalance: next }) }).catch(() => {});
     }
     this._renderCoinBar();
@@ -8011,23 +8000,38 @@ async _doPair() {
   async emailAuth(event) {
     event.preventDefault();
     const btn = document.getElementById('emailAccountSubmit'), err = document.getElementById('emailAccountError');
-    btn.disabled = true; err.textContent = ''; btn.textContent = 'Please wait…';
+    const email = document.getElementById('emailAccountEmail').value.trim().toLowerCase();
+    const password = document.getElementById('emailAccountPassword').value;
+    const name = document.getElementById('emailAccountName').value.trim();
+    btn.disabled = true; err.textContent = '';
     try {
+      if (!email || !password) { err.textContent = 'Enter your email and password.'; return; }
       const register = this.emailMode === 'register';
-      const response = await fetch(register ? '/api/auth/register' : '/api/auth/login', { method:'POST', headers:{'Content-Type':'application/json','Accept':'application/json'}, body:JSON.stringify({ name:document.getElementById('emailAccountName').value, email:document.getElementById('emailAccountEmail').value, password:document.getElementById('emailAccountPassword').value }), cache:'no-store' });
-      const raw = await response.text();
-      let data = {};
-      try { data = raw ? JSON.parse(raw) : {}; } catch (_) {
-        throw new Error('The account service returned an invalid response (HTTP ' + response.status + '). Please redeploy the app API and try again.');
+      const passwordHash = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(password)))).map(b => b.toString(16).padStart(2, '0')).join('');
+      let accounts = {};
+      try { accounts = JSON.parse(localStorage.getItem('kingmd_accounts') || '{}') || {}; } catch (_) {}
+      if (register) {
+        if (!name) { err.textContent = 'Enter your name.'; return; }
+        if (accounts[email]) { err.textContent = 'An account with this email already exists.'; return; }
+        const username = (name.toLowerCase().replace(/[^a-z0-9]+/g, '').slice(0, 18) || 'kingmd') + Math.random().toString(36).slice(2, 5);
+        accounts[email] = { passwordHash, user: { username, firstName: name, lastName: '', email, coins: 0, photo: '', cover: '', bio: '' } };
+        localStorage.setItem('kingmd_accounts', JSON.stringify(accounts));
+      } else if (!accounts[email] || accounts[email].passwordHash !== passwordHash) {
+        err.textContent = 'Email or password is incorrect on this device.'; return;
       }
-      if (!response.ok || !data.success || !data.token) { err.textContent = (typeof data.error === 'string' ? data.error : (data.error && data.error.message) || ('Account request failed (HTTP ' + response.status + ').')); return; }
-      this.token = data.token; localStorage.setItem('eh_tok', this.token); this.user = data.user || null;
-      if (this.user) localStorage.setItem('eh_usr', JSON.stringify(this.user));
-      localStorage.setItem('eh_last_provider','email');
-      this.closeM('login'); await this._refreshUser(); this._rememberLogin(); this._updateMenu(); this._loadMyBotsCard();
+      const account = accounts[email];
+      this.token = 'local-' + (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
+      this.user = account.user;
+      localStorage.setItem('kingmd_token', this.token);
+      localStorage.setItem('kingmd_user', JSON.stringify(this.user));
+      localStorage.setItem('eh_tok', this.token);
+      localStorage.setItem('eh_usr', JSON.stringify(this.user)); localStorage.setItem('kingmd_user', JSON.stringify(this.user));
+      localStorage.setItem('kingmd_email', email);
+      localStorage.setItem('eh_last_provider', 'email');
+      this.closeM('login'); this._updateMenu(); this._loadMyBotsCard(); this._renderCoinBar();
       this.toast(register ? '🎉 Account created! Welcome to KING MD.' : 'Welcome back! 👑', 'ok');
       if (window._ehApp) this.appHome();
-     } catch (e) { err.textContent = e && e.message ? e.message : 'Could not reach the account service. Check your connection and try again.'; }
+    } catch (e) { err.textContent = e && e.message ? e.message : 'Could not save this account in local storage.'; }
     finally { btn.disabled = false; btn.innerHTML = this.emailMode === 'register' ? '<i class="fas fa-user-plus"></i> Create Account' : '<i class="fas fa-sign-in-alt"></i> Sign In'; }
   },
 
@@ -8305,13 +8309,20 @@ async _doPair() {
 
   async _refreshUser() {
     if (!this.token) return;
+    if (String(this.token).startsWith('local-')) {
+      try { this.user = JSON.parse(localStorage.getItem('kingmd_user') || localStorage.getItem('eh_usr') || 'null'); } catch (_) {}
+      this._updateMenu(); this._renderCoinBar(); this._updateSubBanner();
+      if (!this._oauthReturn) this._settleAuth();
+      return;
+    }
     try {
       const res = await fetch('/api/me', { headers: { 'x-auth-token': this.token } });
       if (res.ok) {
         const data = await res.json();
         if (data.success) {
           this.user = data.user;
-          localStorage.setItem('eh_usr', JSON.stringify(this.user));
+          localStorage.setItem('eh_usr', JSON.stringify(this.user)); localStorage.setItem('kingmd_user', JSON.stringify(this.user));
+          localStorage.setItem('kingmd_user', JSON.stringify(this.user));
           if (this.user.accentColor) this._applyAccent(this.user.accentColor);
           this._syncPremiumUI();
           this._updateMenu();
@@ -8323,8 +8334,8 @@ async _doPair() {
           if (this.user.isPremium) this._removeAds();
         }
       } else if (res.status === 401) {
-        let code = null; try { code = (await res.json()).code; } catch (_) {}
-        if (code === 'new_device') this._signedOutElsewhere(); else this.logout();
+        // Keep the locally saved session intact; a missing API/database must not sign the user out.
+        try { this.user = JSON.parse(localStorage.getItem('kingmd_user') || localStorage.getItem('eh_usr') || 'null'); } catch (_) {}
       }
     } catch {}
     if (!this._oauthReturn) this._settleAuth();
@@ -8383,13 +8394,15 @@ async _doPair() {
     if (this.token && !silent) fetch('/api/logout', { method: 'POST', headers: { 'x-auth-token': this.token } }).catch(() => {});
     this.token = null; this.user = null;
     localStorage.removeItem('eh_tok'); localStorage.removeItem('eh_usr');
+    localStorage.removeItem('kingmd_token'); localStorage.removeItem('kingmd_user'); localStorage.removeItem('kingmd_email');
     this._applyAccent(this.accentColor); this._syncPremiumUI();
     // the account's bots that were listed here come off with the account (ones paired here stay)
     this.localSess = this.localSess.filter(s => !s.synced); localStorage.setItem('eh_sess', JSON.stringify(this.localSess));
     this._updateMenu(); document.getElementById('myBotsCard').style.display = 'none';
     this.updateCoinBalance();
     this._updateSubBanner();
-    if (!silent || this._NEEDS_LOGIN[this.currentPage]) this.go('home');
+    if (!silent) { location.href = '/login'; return; }
+    if (this._NEEDS_LOGIN[this.currentPage]) this.go('home');
     if (!silent) this.toast('Logged out', 'in');
   },
   // This device's sign-in was replaced because the account signed in on a new device (a free account has 1 place, Premium 3).
@@ -8451,7 +8464,9 @@ async _doPair() {
     await this._refreshUser();
     const u = this.user;
     const av = document.getElementById('profAv');
-    av.innerHTML = u.photo ? this._avatarHtml(u) : `<span style="font-size:1.8rem;color:#fff">${this._avatarHtml(u)}</span>`;
+    const localDp = localStorage.getItem('kingmd_dp_' + (u.username || 'guest')) || localStorage.getItem('kingmd_dp');
+    const dp = u.photo || u.avatar || localDp;
+    av.innerHTML = dp ? `<img src="${this._esc(dp)}" alt="Profile picture" style="width:100%;height:100%;object-fit:cover;border-radius:50%">` : '<i class="fas fa-user"></i>';
     document.getElementById('profName').textContent = u.firstName ? `${u.firstName} ${u.lastName || ''}`.trim() : u.username;
     document.getElementById('profHandle').textContent = '@' + u.username;
     this._applyCover(document.getElementById('profCover'), u.username, u.hasCover, u.coverAt);
@@ -8785,7 +8800,7 @@ async _doPair() {
     try {
       const res = await fetch('/api/profile/accent', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-auth-token': this.token }, body: JSON.stringify({ accentColor: color }) });
       const data = await res.json();
-      if (data.success) { if (this.user) this.user.accentColor = color; localStorage.setItem('eh_usr', JSON.stringify(this.user)); }
+      if (data.success) { if (this.user) this.user.accentColor = color; localStorage.setItem('eh_usr', JSON.stringify(this.user)); localStorage.setItem('kingmd_user', JSON.stringify(this.user)); }
       else this.toast(data.error || 'Failed to save color', 'er');
     } catch { this.toast('Network error', 'er'); }
   },
@@ -8827,7 +8842,7 @@ async _doPair() {
       const res = await fetch('/api/profile/photo', { method: 'POST', headers: { 'x-auth-token': this.token }, body: fd });
       const data = await res.json();
       if (data.success) {
-        this.user.photo = data.photo; localStorage.setItem('eh_usr', JSON.stringify(this.user));
+        this.user.photo = data.photo; localStorage.setItem('eh_usr', JSON.stringify(this.user)); localStorage.setItem('kingmd_user', JSON.stringify(this.user));
         document.getElementById('profAv').innerHTML = `<img src="${data.photo}" alt="">`;
         this._updateMenu(); this.toast('Photo updated!', 'ok');
       } else this.toast(data.error || 'Upload failed', 'er');
@@ -8923,7 +8938,7 @@ async _doPair() {
       const res = await fetch('/api/rewards/claim', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-auth-token': this.token }, body: JSON.stringify({ kind }) });
       const d = await res.json();
       if (!d.success) { this.toast(d.error || 'Could not claim', 'er'); if (btn) { btn.disabled = false; btn.innerHTML = 'Try again'; } return; }
-      if (this.user) { this.user.coins = d.coins; this.user.rewards[kind].available = false; localStorage.setItem('eh_usr', JSON.stringify(this.user)); }
+      if (this.user) { this.user.coins = d.coins; this.user.rewards[kind].available = false; localStorage.setItem('eh_usr', JSON.stringify(this.user)); localStorage.setItem('kingmd_user', JSON.stringify(this.user)); }
       try { this.updateCoinBalance(); this._updateCoinBadge(); } catch (_) {}
       this._confetti(kind === 'premium' ? 220 : 120);
       const card = document.getElementById('rwCard');
@@ -8979,7 +8994,7 @@ async _doPair() {
     if (!this.token) { this.openM('login'); return; }
     document.getElementById('notifList').innerHTML = '<div class="empty"><div class="sp" style="margin:0 auto"></div></div>';
     fetch('/api/notifications/read', { method: 'POST', headers: { 'x-auth-token': this.token } }).then(() => {
-      if (this.user) { this.user.unreadNotifs = 0; localStorage.setItem('eh_usr', JSON.stringify(this.user)); this._updateMenu(); }
+      if (this.user) { this.user.unreadNotifs = 0; localStorage.setItem('eh_usr', JSON.stringify(this.user)); localStorage.setItem('kingmd_user', JSON.stringify(this.user)); this._updateMenu(); }
     }).catch(() => {});
     try {
       const res = await fetch('/api/notifications', { headers: { 'x-auth-token': this.token } });
@@ -9012,7 +9027,7 @@ async _doPair() {
   async markAllRead() {
     if (!this.token) return;
     await fetch('/api/notifications/read', { method: 'POST', headers: { 'x-auth-token': this.token } });
-    if (this.user) { this.user.unreadNotifs = 0; localStorage.setItem('eh_usr', JSON.stringify(this.user)); this._updateMenu(); }
+    if (this.user) { this.user.unreadNotifs = 0; localStorage.setItem('eh_usr', JSON.stringify(this.user)); localStorage.setItem('kingmd_user', JSON.stringify(this.user)); this._updateMenu(); }
     this.loadNotifs(); this.toast('All marked as read', 'ok');
   },
 
@@ -9144,7 +9159,9 @@ async _doPair() {
   _applyCover(el, username, hasCover, coverAt) {
     if (!el) return;
     let local = null;
-    try { local = localStorage.getItem('eh_cover_' + username); } catch (_) {}
+    try { local = localStorage.getItem('kingmd_bg_' + username) || localStorage.getItem('kingmd_bg') || localStorage.getItem('eh_cover_' + username); } catch (_) {}
+    const savedColor = localStorage.getItem('kingmd_bg_color');
+    if (savedColor && !local && el.id === 'profCover') { el.style.backgroundImage = ''; el.style.backgroundColor = savedColor; return; }
     if (local) {
       el.style.backgroundImage = `url(${local})`;
       el.style.backgroundSize = 'cover';
@@ -9159,6 +9176,19 @@ async _doPair() {
       el.style.backgroundImage = '';
     }
   },
+  setProfileBackgroundColor(color) {
+    if (!/^#[0-9a-f]{6}$/i.test(color || '')) return;
+    localStorage.setItem('kingmd_bg_color', color);
+    localStorage.removeItem('kingmd_bg');
+    const u = this.user || {}; u.cover = ''; u.hasCover = false; this.user = u;
+    localStorage.removeItem('king_cover'); localStorage.removeItem('king_cover_' + (u.username || 'guest'));
+    try { localStorage.setItem('kingmd_user', JSON.stringify(u)); localStorage.setItem('eh_usr', JSON.stringify(u)); var email=localStorage.getItem('kingmd_email'), accounts=JSON.parse(localStorage.getItem('kingmd_accounts')||'{}'); if(email && accounts[email]){ accounts[email].user=u; localStorage.setItem('kingmd_accounts',JSON.stringify(accounts)); } } catch (_) {}
+    const el = document.getElementById('profCover');
+    if (el) { el.style.backgroundImage = ''; el.style.backgroundColor = color; }
+    const img = document.getElementById('profCoverImg'); if (img) img.style.display = 'none';
+    this.toast('Profile background color saved.', 'ok');
+  },
+
   async uploadCover(input) {
     const f = input.files && input.files[0]; input.value = '';
     if (!f || !this.token) return;
@@ -9174,7 +9204,7 @@ async _doPair() {
       if (data.success) this.user.coverAt = data.coverAt;
     } catch (_) { /* ignore server error - we already saved locally */ }
     this.user.hasCover = true; this.user.coverAt = this.user.coverAt || Date.now();
-    try { localStorage.setItem('eh_usr', JSON.stringify(this.user)); } catch (_) {}
+    try { localStorage.setItem('eh_usr', JSON.stringify(this.user)); localStorage.setItem('kingmd_user', JSON.stringify(this.user)); } catch (_) {}
     this._applyCover(document.getElementById('profCover'), this.user.username, true, this.user.coverAt);
     document.getElementById('profCoverRm').style.display = '';
     this.toast('Cover updated!', 'ok');
@@ -9185,7 +9215,7 @@ async _doPair() {
     try {
       await fetch('/api/profile/cover/remove', { method: 'POST', headers: { 'x-auth-token': this.token } });
     } catch (_) {}
-    this.user.hasCover = false; this.user.coverAt = 0; try { localStorage.setItem('eh_usr', JSON.stringify(this.user)); } catch (_) {}
+    this.user.hasCover = false; this.user.coverAt = 0; try { localStorage.setItem('eh_usr', JSON.stringify(this.user)); localStorage.setItem('kingmd_user', JSON.stringify(this.user)); } catch (_) {}
     this._applyCover(document.getElementById('profCover'), this.user.username, false, 0);
     document.getElementById('profCoverRm').style.display = 'none';
     this.toast('Cover removed', 'ok');
