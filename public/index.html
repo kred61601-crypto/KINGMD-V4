@@ -8617,11 +8617,21 @@ async _doPair() {
     statusEl.textContent = 'Checking...'; statusEl.className = 'uname-status';
     this._editUnameTimer = setTimeout(async () => {
       try {
-        const res = await fetch(`/api/onboarding/check-username?u=${encodeURIComponent(v)}`);
+        const res = await fetch(`/api/onboarding/check-username?u=${encodeURIComponent(v)}`, { signal: AbortSignal.timeout ? AbortSignal.timeout(12000) : undefined });
         const data = await res.json();
-        if (data.available) { statusEl.textContent = '✓ Available'; statusEl.className = 'uname-status ok'; this._editUsernameValid = true; }
-        else { statusEl.textContent = data.reason || 'Username taken'; statusEl.className = 'uname-status bad'; }
-      } catch {}
+        // Ignore an older response if the user has already typed a different username.
+        const input = document.getElementById('editUsername');
+        if (!input || input.value.trim() !== v) return;
+        if (res.ok && typeof data.available === 'boolean' && data.available) { statusEl.textContent = '✓ Available'; statusEl.className = 'uname-status ok'; this._editUsernameValid = true; }
+        else { statusEl.textContent = data.reason || (res.ok ? 'Username already taken' : 'Could not check username. Please try again.'); statusEl.className = 'uname-status bad'; }
+      } catch (err) {
+        const input = document.getElementById('editUsername');
+        if (input && input.value.trim() === v) {
+          statusEl.textContent = 'Could not check username. Check your connection and try again.';
+          statusEl.className = 'uname-status bad';
+          this._editUsernameValid = false;
+        }
+      }
     }, 380);
   },
 
