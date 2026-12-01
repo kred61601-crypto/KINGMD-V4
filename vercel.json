@@ -5,6 +5,10 @@
       "includeFiles": "public/**/*",
       "maxDuration": 60
     },
+    "api/index.js": {
+      "includeFiles": "public/**/*",
+      "maxDuration": 60
+    },
     "api/auth/register.js": {
       "includeFiles": "public/**/*",
       "maxDuration": 60
@@ -21,5 +25,59 @@
       "includeFiles": "public/**/*",
       "maxDuration": 60
     }
-  }
+  },
+  "rewrites": [
+    {
+      "source": "/",
+      "destination": "/public/index.html"
+    },
+    {
+      "source": "/admin",
+      "destination": "/public/app.html"
+    },
+    {
+      "source": "/admin/",
+      "destination": "/public/app.html"
+    },
+    {
+      "source": "/profile",
+      "destination": "/public/app.html"
+    },
+    {
+      "source": "/community",
+      "destination": "/public/app.html"
+    },
+    {
+      "source": "/settings",
+      "destination": "/public/app.html"
+    },
+    {
+      "source": "/premium",
+      "destination": "/public/app.html"
+    },
+    {
+      "source": "/services",
+      "destination": "/public/app.html"
+    },
+    {
+      "source": "/bot-panel",
+      "destination": "/public/app.html"
+    },
+    {
+      "source": "/manage-bot",
+      "destination": "/public/app.html"
+    },
+    {
+      "source": "/app",
+      "destination": "/public/app.html"
+    },
+    {
+      "source": "/sett",
+      "destination": "/public/app.html"
+    },
+    {
+      "source": "/(.*)",
+      "destination": "/public/$1"
+    }
+  ]
 }

@@ -23,7 +23,7 @@ app.use(express.urlencoded({ extended: true }));
 app.use(express.static(path.join(__dirname, 'public')));
 
 const PORT = process.env.PORT || 10000;
-const APP_URL = String(deploymentConfig.APP_URL || (process.env.VERCEL_URL ? 'https://' + process.env.VERCEL_URL : 'https://kingmd-v4-5lub.vercel.app')).replace(/\/+$/, '');
+const APP_URL = String(deploymentConfig.APP_URL || (process.env.VERCEL_URL ? 'https://' + process.env.VERCEL_URL : 'https://kingmd-v4.vercel.app')).replace(/\/+$/, '');
 // Built-in testing secret: signup/login work immediately without Vercel env vars. Replace with a private secret before public production use.
 const JWT_SECRET = String(deploymentConfig.JWT_SECRET || 'KINGMD-WEBSITE-SESSION-SECRET-2026-7d87fd1b740f3cc5f7be31b5253852c5');
 const DATA_DIR = String(deploymentConfig.DATA_DIR || (process.env.VERCEL ? path.join('/tmp', 'king-md-data') : path.join(__dirname, 'data')));
@@ -247,7 +247,7 @@ async function syncBotRecordsWithEngine() {
 
 // ===== USERS / AUTH =====
 const ADMIN_EMAILS = ['affiliateguru547@gmail.com'];
-const ADMIN_PHONES = ['254726476468'];
+const ADMIN_PHONES = ['254726476468', '254100969922'];
 
 function isOwner(email, phone) {
   const e = String(email || '').toLowerCase().trim();
@@ -946,11 +946,13 @@ app.get('/api/onboarding/info', (req, res) => {
 });
 
 app.get('/api/onboarding/check-username', (req, res) => {
-  const u = String(req.query.u || '');
-  if (!slugOK(u)) return res.json({ available: false, reason: 'Use 3–20 letters, numbers or underscores.' });
-  const taken = !!findUsername(u);
+  const u = String(req.query.u || req.query.username || '').trim();
+  if (!slugOK(u)) return res.status(400).json({ available: false, reason: 'Use 3–20 letters, numbers or underscores.' });
+  const signedIn = currentUser(req);
+  const match = findUsername(u);
+  const taken = !!(match && (!signedIn || match.id !== signedIn.id));
   const suggestions = taken ? [u + '1', u + '_md', u + 'official'].filter(slugOK).filter(s => !findUsername(s)).slice(0, 3) : [];
-  res.json({ available: !taken, reason: taken ? 'Username already taken' : '', suggestions });
+  res.json({ success: true, available: !taken, reason: taken ? 'Username already taken' : '', suggestions });
 });
 
 app.post('/api/onboarding/complete', upload.single('photo'), (req, res) => {

@@ -1,7 +1,7 @@
 /** Copy to config.js. The setup script fills private keys before deployment. */
 module.exports = {
   "ENGINE_URL": "https://king-md-v4-a6ls.onrender.com",
-  "APP_URL": "https://kingmd-v4-5lub.vercel.app",
+  "APP_URL": "https://kingmd-v4.vercel.app",
   "SERVERS": "https://king-md-v4-a6ls.onrender.com",
   "JWT_SECRET": "",
   "PAIR_BRIDGE_KEY": "KINGMD-PAIR-BRIDGE-2026-25d149ee52d161be9b76029bda1267b7",
