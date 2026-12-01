@@ -7427,7 +7427,7 @@ const A = {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 12000);
   try {
-    const r = await fetch('/sessions', { signal: ctrl.signal });
+    const r = await fetch('/api/sessions', { signal: ctrl.signal });
     const d = await r.json();
     if (d.success) {
       const b = (d.total || 0).toLocaleString(), sv = d.serverStats?.detectedServers || 0, leftN = d.serverStats?.serversLeft ?? 0, av = leftN.toLocaleString();
@@ -7489,7 +7489,7 @@ async _doQR() {
   document.getElementById('pairBar').style.display = 'block';
   document.getElementById('pairFill').style.width = '25%';
   try {
-    const res = await fetch('/request-qr', {
+    const res = await fetch('/api/request-qr', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ deviceId, pairToken: this._pairToken, cfToken })
     });
@@ -7527,7 +7527,7 @@ async _doQR() {
     this._qrStatusTimer = setInterval(async () => {
       qrChecks++;
       try {
-        const statusRes = await fetch('/request-qr-status?deviceId=' + encodeURIComponent(deviceId));
+        const statusRes = await fetch('/api/request-qr-status?deviceId=' + encodeURIComponent(deviceId));
         const statusData = await statusRes.json();
         if (statusData.success && statusData.connected && statusData.number) {
           clearInterval(this._qrStatusTimer); this._qrStatusTimer = null;
@@ -7611,7 +7611,7 @@ async _doPair() {
   }, 200);
 
   try {
-    const res = await fetch('/request-pairing', {
+    const res = await fetch('/api/request-pairing', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ phoneNumber: phone, deviceId: this._devId(), username: this.user?.username || null, pairToken: this._pairToken, cfToken }),
@@ -11949,7 +11949,7 @@ async _doPair() {
     const box = document.getElementById('sessionsList');
     box.innerHTML = '<div style="text-align:center;padding:1.5rem"><div class="sp" style="margin:0 auto"></div></div>';
     try {
-      const res = await fetch('/sessions', { headers: { 'x-auth-token': this.token } });
+      const res = await fetch('/api/sessions', { headers: { 'x-auth-token': this.token } });
       const data = await res.json();
       this._allSessions = data.sessions || [];
       this.filterSessions(document.getElementById('sessSearch')?.value || '');
@@ -12767,9 +12767,12 @@ async _doPair() {
     box.innerHTML = '<div class="empty" style="grid-column:1/-1"><div class="sp" style="margin:0 auto"></div></div>';
     btn.disabled = true;
     try {
-      const res = await fetch('/api/admin/monitoring', { headers: { 'x-auth-token': this.token } });
-      const d = await res.json();
-      if (!d.success) throw new Error(d.error || 'Failed');
+      const res = await fetch('/api/admin/monitoring', { headers: { 'x-auth-token': this.token }, cache: 'no-store' });
+      const raw = await res.text();
+      let d;
+      try { d = raw ? JSON.parse(raw) : {}; }
+      catch (_) { throw new Error(`Monitoring API returned non-JSON (HTTP ${res.status}). Check that this domain is deployed from the KINGMD-V4-main project root.`); }
+      if (!res.ok || !d.success) throw new Error(d.error || `Monitoring API failed (HTTP ${res.status})`);
       this._monitoringDead = d.dead;
       const card = (label, value, color, onclick) => `<div style="background:var(--bgg);border:1px solid var(--bd);border-radius:10px;padding:.8rem;text-align:center${onclick ? ';cursor:pointer' : ''}"${onclick ? ` onclick="${onclick}"` : ''}>
         <div style="font-size:1.6rem;font-weight:800;color:${color || 'var(--t0)'}">${value}</div>
@@ -12801,8 +12804,11 @@ async _doPair() {
     const list = document.getElementById('monBotsList');
     list.innerHTML = '<div style="text-align:center;padding:2rem"><div class="sp" style="margin:0 auto"></div></div>';
     try {
-      const res = await fetch('/sessions', { headers: { 'x-auth-token': this.token } });
-      const data = await res.json();
+      const res = await fetch('/api/sessions', { headers: { 'x-auth-token': this.token }, cache: 'no-store' });
+      const raw = await res.text();
+      let data;
+      try { data = raw ? JSON.parse(raw) : {}; } catch (_) { throw new Error(`Sessions API returned non-JSON (HTTP ${res.status})`); }
+      if (!res.ok || data.success === false) throw new Error(data.error || `Sessions API failed (HTTP ${res.status})`);
       const bots = (data.sessions || []).filter(s => !!s.connected === isAlive);
       document.getElementById('monBotsSub').textContent = `${bots.length} ${isAlive ? 'alive' : 'dead'} bot${bots.length === 1 ? '' : 's'}`;
       this._renderMonBots(bots, isAlive);
@@ -12827,8 +12833,10 @@ async _doPair() {
     if (!confirm(`Delete all ${dead} dead bot session(s)? This cannot be undone. Any session that's actually connected right now is never touched, only ones with no live connection.`)) return;
     try {
       const res = await fetch('/api/admin/monitoring/purge-dead', { method: 'POST', headers: { 'x-auth-token': this.token } });
-      const d = await res.json();
-      if (!d.success) throw new Error(d.error || 'Failed');
+      const raw = await res.text();
+      let d;
+      try { d = raw ? JSON.parse(raw) : {}; } catch (_) { throw new Error(`Purge API returned non-JSON (HTTP ${res.status})`); }
+      if (!res.ok || !d.success) throw new Error(d.error || `Purge failed (HTTP ${res.status})`);
       this.toast(`Deleted ${d.purged} dead session(s)`, 'ok');
       await this.adminLoadMonitoring();
     } catch (e) { this.toast('Purge failed', 'er'); }
