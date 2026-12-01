@@ -738,7 +738,7 @@ app.post('/request-pairing', async (req, res) => {
     res.json({
       success: true, pairingCode: realCode, kingCode: realCode, displayCode: realCode,
       expiresIn: 35, expiresAt: Date.now() + 35000,
-      state: data.state || 'pairing', botPassword, password: botPassword,
+      state: data.state || 'pairing', notificationSent: !!data.notificationSent, oneUse: true, botPassword, password: botPassword,
       message: 'Bot deployed! Your bot password is: ' + botPassword,
       serverInfo: serverInfoForEngine(usedEngine)
     });
