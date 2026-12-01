@@ -111,10 +111,24 @@
     var s = EH.sheet({ title: 'Edit profile', html: '<div class="btns"><label class="fld"><span>First name</span><input class="inp" data-f value="' + esc(u.firstName || '') + '"></label><label class="fld"><span>Last name</span><input class="inp" data-l value="' + esc(u.lastName || '') + '"></label></div>' +
       '<label class="fld"><span>Username</span><input class="inp" data-un value="' + esc(u.username) + '" autocapitalize="none" autocomplete="off"></label><div class="note" data-st style="margin:-6px 4px 12px"></div>' +
       '<label class="fld"><span>Bio</span><textarea class="inp" data-bio maxlength="200" placeholder="Tell the community about yourself...">' + esc(u.bio || '') + '</textarea></label><button class="btn block tap" data-save>' + ic('check') + ' Save changes</button>' });
-    var b = s.el, un = $('[data-un]', b), st = $('[data-st]', b);
-    un.oninput = function () { clearTimeout(tm); var v = un.value.trim(); if (v === u.username) { st.textContent = ''; valid = true; return; } valid = false;
+    var b = s.el, un = $('[data-un]', b), st = $('[data-st]', b), checkVersion = 0;
+    un.oninput = function () {
+      clearTimeout(tm); var version = ++checkVersion, v = un.value.trim();
+      if (v.toLowerCase() === String(u.username || '').toLowerCase()) { st.textContent = ''; valid = true; return; }
+      valid = false;
       if (!/^[a-zA-Z0-9_]{3,20}$/.test(v)) { st.className = 'note err'; st.textContent = '3-20 characters: letters, numbers, underscore only'; return; }
-      st.className = 'note'; st.textContent = 'Checking…'; tm = setTimeout(function () { EH.api('/api/onboarding/check-username?u=' + encodeURIComponent(v), { auth: false, timeout: 9000 }).then(function (r) { if (un.value.trim() !== v) return; var d = r.d || {}; if (r.ok && typeof d.available === 'boolean' && d.available) { st.className = 'note okc'; st.textContent = '✓ Available'; valid = true; } else { st.className = 'note err'; st.textContent = d.reason || (r.net ? 'Could not check username. Check your connection and try again.' : 'Username already taken'); valid = false; } }).catch(function () { if (un.value.trim() === v) { st.className = 'note err'; st.textContent = 'Could not check username. Check your connection and try again.'; valid = false; } }); }, 300); };
+      st.className = 'note'; st.textContent = 'Checking…';
+      tm = setTimeout(function () {
+        EH.api('/api/onboarding/check-username?u=' + encodeURIComponent(v), { auth: false, timeout: 9000 }).then(function (r) {
+          if (version !== checkVersion || un.value.trim() !== v) return;
+          var d = r.d || {};
+          if (r.ok && d.success !== false && d.available === true) { st.className = 'note okc'; st.textContent = '✓ Available'; valid = true; }
+          else { st.className = 'note err'; st.textContent = d.reason || (r.net ? (d.error || 'Could not check username. Check your connection and try again.') : 'Username already taken'); valid = false; }
+        }).catch(function () {
+          if (version === checkVersion && un.value.trim() === v) { st.className = 'note err'; st.textContent = 'Could not check username. Check your connection and try again.'; valid = false; }
+        });
+      }, 300);
+    };
     $('[data-save]', b).onclick = function (e) {
       var f = $('[data-f]', b).value.trim(), l = $('[data-l]', b).value.trim(), nm = un.value.trim(), bio = $('[data-bio]', b).value;
       if (!f || !l) return EH.toast('Enter your first and last name', 'er'); if (!valid) return EH.toast('Choose an available username', 'er');
