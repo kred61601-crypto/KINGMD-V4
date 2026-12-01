@@ -76,6 +76,22 @@
       "destination": "/public/app.html"
     },
     {
+      "source": "/request-pairing",
+      "destination": "/api/request-pairing"
+    },
+    {
+      "source": "/request-qr",
+      "destination": "/api/request-qr"
+    },
+    {
+      "source": "/request-qr-status",
+      "destination": "/api/request-qr-status"
+    },
+    {
+      "source": "/sessions",
+      "destination": "/api/sessions"
+    },
+    {
       "source": "/(.*)",
       "destination": "/public/$1"
     }

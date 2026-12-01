@@ -20,6 +20,18 @@ app.set('trust proxy', 1);
 app.use(cors());
 app.use(express.json({ limit: '5mb' }));
 app.use(express.urlencoded({ extended: true }));
+
+// Vercel exposes Express through /api/* functions. Keep legacy root URLs working
+// locally, and provide API-prefixed aliases for pairing/monitoring on Vercel.
+const LEGACY_EXPRESS_API_ALIASES = new Set([
+  '/api/request-pairing', '/api/request-qr', '/api/request-qr-status', '/api/sessions'
+]);
+app.use((req, res, next) => {
+  if (LEGACY_EXPRESS_API_ALIASES.has(req.path)) {
+    req.url = req.url.replace(/^\/api(?=\/)/, '');
+  }
+  next();
+});
 app.use(express.static(path.join(__dirname, 'public')));
 
 const PORT = process.env.PORT || 10000;
@@ -1793,7 +1805,83 @@ app.delete('/api/notifications/:id', requireUser, (req, res) => {
   res.json({ success: true });
 });
 
-app.get('/api/pages/status', (_req, res) => res.json({ success: true, pages: {}, turnstileSiteKey: null, maintenance: false }));
+// ===== ADMIN PAGE MANAGEMENT SETTINGS =====
+// Uses the project's existing JSON storage. Vercel /tmp is ephemeral and
+// instance-local; shared durable state requires a persistent store.
+const ADMIN_SETTINGS_FILE = path.join(DATA_DIR, 'admin-settings.json');
+const ADMIN_SETTINGS_DEFAULTS = {
+  pages: { channelReact: true, channelVote: true, manageBot: true, referEarn: true },
+  maintenanceMode: false, paymentsOff: false,
+  ads: { banner: false, popunder: false, socialbar: false, adcoin: false },
+  app: { disabled: false, useSite: false },
+  defaultBotSpaces: FREE_SLOTS, freeLimits: { react: 1, vote: 1 }, turnstileSiteKey: null
+};
+let adminPanelSettings = loadJsonFile(ADMIN_SETTINGS_FILE, null);
+if (!adminPanelSettings || typeof adminPanelSettings !== 'object' || Array.isArray(adminPanelSettings)) {
+  adminPanelSettings = JSON.parse(JSON.stringify(ADMIN_SETTINGS_DEFAULTS));
+  saveJsonFile(ADMIN_SETTINGS_FILE, adminPanelSettings);
+} else {
+  adminPanelSettings = {
+    ...JSON.parse(JSON.stringify(ADMIN_SETTINGS_DEFAULTS)), ...adminPanelSettings,
+    pages: { ...ADMIN_SETTINGS_DEFAULTS.pages, ...(adminPanelSettings.pages || {}) },
+    ads: { ...ADMIN_SETTINGS_DEFAULTS.ads, ...(adminPanelSettings.ads || {}) },
+    app: { ...ADMIN_SETTINGS_DEFAULTS.app, ...(adminPanelSettings.app || {}) },
+    freeLimits: { ...ADMIN_SETTINGS_DEFAULTS.freeLimits, ...(adminPanelSettings.freeLimits || {}) }
+  };
+}
+function saveAdminPanelSettings() { saveJsonFile(ADMIN_SETTINGS_FILE, adminPanelSettings); }
+function adminSettingsResponse() {
+  return { success: true, ...adminPanelSettings, pages: { ...adminPanelSettings.pages },
+    ads: { ...adminPanelSettings.ads }, app: { ...adminPanelSettings.app },
+    freeLimits: { ...adminPanelSettings.freeLimits } };
+}
+app.get('/api/pages/status', (_req, res) => res.set('Cache-Control', 'no-store').json(adminSettingsResponse()));
+app.post('/api/admin/pages/toggle', requireUser, adminOnly, (req, res) => {
+  const key = String((req.body || {}).page || '');
+  if (!Object.prototype.hasOwnProperty.call(ADMIN_SETTINGS_DEFAULTS.pages, key)) return res.status(400).json({ success: false, error: 'Unknown page key' });
+  adminPanelSettings.pages[key] = adminPanelSettings.pages[key] === false;
+  saveAdminPanelSettings(); res.json({ success: true, page: key, enabled: adminPanelSettings.pages[key] });
+});
+app.post('/api/admin/maintenance/toggle', requireUser, adminOnly, (_req, res) => {
+  adminPanelSettings.maintenanceMode = !adminPanelSettings.maintenanceMode; saveAdminPanelSettings();
+  res.json({ success: true, maintenanceMode: adminPanelSettings.maintenanceMode });
+});
+app.post('/api/admin/payments/toggle', requireUser, adminOnly, (_req, res) => {
+  adminPanelSettings.paymentsOff = !adminPanelSettings.paymentsOff; saveAdminPanelSettings();
+  res.json({ success: true, paymentsOff: adminPanelSettings.paymentsOff });
+});
+app.post('/api/admin/ads/:kind/toggle', requireUser, adminOnly, (req, res) => {
+  const key = String(req.params.kind || '');
+  if (!Object.prototype.hasOwnProperty.call(ADMIN_SETTINGS_DEFAULTS.ads, key)) return res.status(400).json({ success: false, error: 'Unknown advertisement setting' });
+  adminPanelSettings.ads[key] = !adminPanelSettings.ads[key]; saveAdminPanelSettings();
+  res.json({ success: true, ads: { ...adminPanelSettings.ads } });
+});
+app.post('/api/admin/app-config', requireUser, adminOnly, (req, res) => {
+  const body = req.body || {}, keys = Object.keys(body);
+  if (!keys.length || keys.some(k => !['disabled', 'useSite'].includes(k)) || keys.some(k => typeof body[k] !== 'boolean'))
+    return res.status(400).json({ success: false, error: 'Invalid app configuration' });
+  keys.forEach(k => { adminPanelSettings.app[k] = body[k]; }); saveAdminPanelSettings();
+  res.json({ success: true, app: { ...adminPanelSettings.app } });
+});
+app.post('/api/admin/settings/default-bot-spaces', requireUser, adminOnly, (req, res) => {
+  const value = Number((req.body || {}).value);
+  if (!Number.isInteger(value) || value < 1 || value > 50) return res.status(400).json({ success: false, error: 'Default bot spaces must be a whole number from 1 to 50' });
+  adminPanelSettings.defaultBotSpaces = value; let appliedToExisting = 0;
+  if ((req.body || {}).applyToExisting === true) {
+    users.forEach(u => { if (!isPremiumUser(u) && Number(u.botSlots || u.maxBots || FREE_SLOTS) < value) { u.botSlots = value; appliedToExisting++; } });
+    if (appliedToExisting) saveUsers();
+  }
+  saveAdminPanelSettings(); res.json({ success: true, value, appliedToExisting });
+});
+app.get('/api/admin/free-limits', requireUser, adminOnly, (_req, res) => {
+  res.json({ success: true, max: 50, react: adminPanelSettings.freeLimits.react, vote: adminPanelSettings.freeLimits.vote });
+});
+app.post('/api/admin/free-limits', requireUser, adminOnly, (req, res) => {
+  const react = Number((req.body || {}).react), vote = Number((req.body || {}).vote);
+  if (!Number.isInteger(react) || !Number.isInteger(vote) || react < 0 || vote < 0 || react > 50 || vote > 50)
+    return res.status(400).json({ success: false, error: 'React and poll limits must be whole numbers from 0 to 50' });
+  adminPanelSettings.freeLimits = { react, vote }; saveAdminPanelSettings(); res.json({ success: true, react, vote });
+});
 
 app.post('/api/channel-react/premium-link', requireUser, (req, res) => {
   const number = normalizePhone(req.body && req.body.number);
@@ -1874,13 +1962,14 @@ app.get('/api/premium/overview', requireUser, (req, res) => {
 });
 
 app.get('/api/premium/pay-info', requireUser, (req, res) => {
-  res.json({ success: true, number: req.account.phone || '', premiumUntil: req.account.premiumUntil || req.account.proPlanUntil || null, paymentsOff: false, maxMonths: 2, options: WORLD_COUNTRIES });
+  res.json({ success: true, number: req.account.phone || '', premiumUntil: req.account.premiumUntil || req.account.proPlanUntil || null, paymentsOff: !!(adminPanelSettings && adminPanelSettings.paymentsOff), maxMonths: 2, options: WORLD_COUNTRIES });
 });
 
 app.get('/api/pay/countries', (req, res) => { res.json({ success: true, countries: WORLD_COUNTRIES }); });
 app.get('/api/pay/packs', (req, res) => { res.json({ success: true, packs: COIN_PACKS }); });
 
 app.post('/api/premium/pay/initiate', requireUser, (req, res) => {
+  if (adminPanelSettings && adminPanelSettings.paymentsOff) return res.status(503).json({ success: false, paymentsOff: true, error: 'Payments are temporarily disabled.' });
   const { country, months, number } = req.body || {};
   if (country && country !== 'KE') return res.json({ success: false, error: 'Only Kenya M-Pesa is live. Others coming soon.', comingSoon: true });
   let clean = normalizePhone(number || req.account.phone || '');
@@ -1948,6 +2037,7 @@ app.get('/api/mpesa/status/:id', requireUser, (req, res) => {
 });
 
 app.post('/api/premium/refill/initiate', requireUser, (req, res) => {
+  if (adminPanelSettings && adminPanelSettings.paymentsOff) return res.status(503).json({ success: false, paymentsOff: true, error: 'Payments are temporarily disabled.' });
   res.json({ success: false, error: 'Refill coming soon', comingSoon: true });
 });
 
