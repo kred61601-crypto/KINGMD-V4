@@ -35,10 +35,11 @@ app.use((req, res, next) => {
 app.use(express.static(path.join(__dirname, 'public')));
 
 const PORT = process.env.PORT || 10000;
+const IS_VERCEL_RUNTIME = Boolean(process.env.VERCEL || process.env.VERCEL_ENV);
 const APP_URL = String(deploymentConfig.APP_URL || (process.env.VERCEL_URL ? 'https://' + process.env.VERCEL_URL : 'https://kingmdv4.vercel.app')).replace(/\/+$/, '');
 // Built-in testing secret: signup/login work immediately without Vercel env vars. Replace with a private secret before public production use.
 const JWT_SECRET = String(deploymentConfig.JWT_SECRET || 'KINGMD-WEBSITE-SESSION-SECRET-2026-7d87fd1b740f3cc5f7be31b5253852c5');
-const DATA_DIR = String(deploymentConfig.DATA_DIR || (process.env.VERCEL ? path.join('/tmp', 'king-md-data') : path.join(__dirname, 'data')));
+const DATA_DIR = String(deploymentConfig.DATA_DIR || process.env.DATA_DIR || (IS_VERCEL_RUNTIME ? path.join('/tmp', 'king-md-data') : path.join(__dirname, 'data')));
 const USERS_FILE = path.join(DATA_DIR, 'users.json');
 const BOTS_FILE = path.join(DATA_DIR, 'bots.json');
 const APP_STATE_FILE = path.join(DATA_DIR, 'app-state.json');
@@ -2523,6 +2524,18 @@ app.post('/api/bot/command', async (req, res) => {
   res.json({ success: true, message: 'Command sent' });
 });
 
+// Vercel health check: confirms that the serverless Express function loaded.
+app.get('/api/health', (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  res.json({
+    success: true,
+    app: 'KING MD V4',
+    runtime: IS_VERCEL_RUNTIME ? 'vercel-serverless' : 'node',
+    api: true,
+    enginesConfigured: ENGINE_URLS.length
+  });
+});
+
 // ===== 404 FOR API =====
 app.use('/api', (req, res) => res.status(404).json({ success: false, error: 'API not found: ' + req.path }));
 
@@ -2550,8 +2563,9 @@ app.get('*', (req, res, next) => {
 });
 
 // ===== START =====
-if (!process.env.VERCEL) {
+if (!IS_VERCEL_RUNTIME) {
   app.listen(PORT, () => console.log('KING MD V4 listening on ' + PORT));
 }
+// Vercel's @vercel/node runtime invokes this exported Express handler per request.
 module.exports = app;
 // ===== KING MD V4 - FULL server.js - END =====
