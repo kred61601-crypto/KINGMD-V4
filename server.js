@@ -1679,6 +1679,9 @@ app.get('/sessions', async (req, res) => {
 });
 
 app.get('/api/admin/monitoring', requireUser, adminOnly, async (req, res) => {
+  // Monitoring data must never be cached or replaced by the SPA HTML fallback.
+  res.set('Cache-Control', 'no-store, no-cache, must-revalidate');
+  res.set('Content-Type', 'application/json; charset=utf-8');
   try {
     const fleet = await readFleetStatus();
     const sessions = uniqueBots().map(b => ({
@@ -1707,6 +1710,8 @@ app.get('/api/admin/monitoring', requireUser, adminOnly, async (req, res) => {
 });
 
 app.post('/api/admin/monitoring/purge-dead', requireUser, adminOnly, async (req, res) => {
+  res.set('Cache-Control', 'no-store, no-cache, must-revalidate');
+  res.set('Content-Type', 'application/json; charset=utf-8');
   try {
     const fleet = await readFleetStatus();
     const dead = uniqueBots().filter(b => !fleet.bots[normalizePhone(b.number)] || fleet.bots[normalizePhone(b.number)].state !== 'online');

@@ -36,6 +36,14 @@
   },
   "rewrites": [
     {
+      "source": "/api/admin/monitoring",
+      "destination": "/api/admin/monitoring.js"
+    },
+    {
+      "source": "/api/admin/monitoring/purge-dead",
+      "destination": "/api/admin/monitoring/purge-dead.js"
+    },
+    {
       "source": "/",
       "destination": "/public/index.html"
     },
