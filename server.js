@@ -1492,6 +1492,17 @@ async function readFleetStatus() {
   return { numbers, bots, ok: true, ms: Date.now() - started };
 }
 
+function requireAdminSession(req, res, next) {
+  // The signed JWT retains its admin claim even when Vercel routes a request
+  // to a different serverless instance whose local /tmp user file is empty.
+  if (!req.user || req.user.isAdmin !== true) {
+    return res.status(403).json({ success: false, error: 'Admin only' });
+  }
+  const account = currentUser(req);
+  req.account = account || { id: req.user.id, username: req.user.username, isAdmin: true, isVerified: true };
+  next();
+}
+
 function adminOnly(req, res, next) {
   if (!(req.account && (req.account.isAdmin || isOwner(req.account.email, req.account.phone)))) {
     return res.status(403).json({ success: false, error: 'Admin only' });
@@ -1678,7 +1689,7 @@ app.get('/sessions', async (req, res) => {
   }
 });
 
-app.get('/api/admin/monitoring', requireUser, adminOnly, async (req, res) => {
+app.get('/api/admin/monitoring', requireAdminSession, adminOnly, async (req, res) => {
   // Monitoring data must never be cached or replaced by the SPA HTML fallback.
   res.set('Cache-Control', 'no-store, no-cache, must-revalidate');
   res.set('Content-Type', 'application/json; charset=utf-8');
