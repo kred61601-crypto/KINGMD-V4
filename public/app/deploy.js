@@ -193,7 +193,7 @@
       go.then(cfEnsure).then(function (cf) {
         if (cfSite && !cf) throw new Error('Please complete the security check.');
         var bar = $('[data-bar]', body), fill = $('[data-fill]', body); bar.hidden = false; fill.style.width = '12%';
-        return EH.api('/request-qr', { method: 'POST', auth: false, timeout: 40000, body: { phoneNumber: phone, deviceId: EH.devId(), username: u ? u.username : null, pairToken: pairToken, cfToken: cf } });
+        return EH.api('/request-qr', { method: 'POST', auth: false, timeout: 60000, body: { phoneNumber: phone, deviceId: EH.devId(), username: u ? u.username : null, pairToken: pairToken, cfToken: cf } });
       }).then(function (r) {
         pairToken = null; getToken(); if (cfId != null && window.turnstile) { try { window.turnstile.reset(cfId); } catch (e) {} } cfTok = null;
         $('[data-bar]', body).hidden = true;
