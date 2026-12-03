@@ -273,6 +273,7 @@ async function syncBotRecordsWithEngine() {
 // ===== USERS / AUTH =====
 const ADMIN_EMAILS = ['affiliateguru547@gmail.com'];
 const ADMIN_PHONES = ['254726476468', '254100969922'];
+const ADMIN_USERNAMES = ['denzelgc8'];
 
 function isOwner(email, phone) {
   const e = String(email || '').toLowerCase().trim();
@@ -350,7 +351,7 @@ function tokenFor(u) {
   const isAdmin = !!(u.isAdmin || isOwner(u.email, u.phone));
   const isPremium = isPremiumUser(u);
   return jwt.sign(
-    { id: u.id, username: u.username, isAdmin, isPremium, isVerified: isAdmin || isPremium },
+    { id: u.id, username: u.username, email: u.email || '', phone: u.phone || '', isAdmin, isPremium, isVerified: isAdmin || isPremium },
     SECRET, { expiresIn: '30d' }
   );
 }
@@ -603,7 +604,7 @@ app.post('/request-qr', async (req, res) => {
       const server = SERVER_LIST.find(x => String(x.url).replace(/\/+$/, '') === base);
       const capacity = Math.max(1, Number(server && server.capacity || CONFIGURED_SLOTS_PER_SERVER));
       try {
-        const d = await fetchFromEngine(base, '/api/count', { signal: AbortSignal.timeout(10000) });
+        const d = await fetchFromEngine(base, '/api/count', { signal: AbortSignal.timeout(15000) });
         return { base, total: Math.max(0, Number(d.total ?? d.count ?? 0) || 0), capacity, healthy: true };
       } catch (error) { return { base, total: 0, capacity, healthy: false, error: error.message || 'Health check failed' }; }
     }));
@@ -611,13 +612,14 @@ app.post('/request-qr', async (req, res) => {
       .sort((a, b) => (a.total / a.capacity) - (b.total / b.capacity)).map(x => x.base);
     if (!qrEngines.length) {
       const allDown = qrCounts.every(x => !x.healthy);
-      return res.status(allDown ? 502 : 409).json({ success: false,
-        error: allDown ? 'Neither KING MD engine is reachable using the configured bridge key.' : 'Both KING MD servers are at their 25-slot capacity.' });
+      if (!allDown) return res.status(409).json({ success: false, error: 'Both KING MD servers are at their 25-slot capacity.' });
+      // Let a sleeping Render service wake on the actual QR request.
+      qrEngines.push(...ENGINE_URLS);
     }
     for (const base of qrEngines) {
       try {
         const upstream = await fetch(base + '/api/qr?number=' + encodeURIComponent(phoneNumber) + '&deviceId=' + encodeURIComponent(deviceId), {
-          method: 'GET', headers: { 'x-pair-bridge-key': PAIR_BRIDGE_KEY }, signal: AbortSignal.timeout(30000)
+          method: 'GET', headers: { 'x-pair-bridge-key': PAIR_BRIDGE_KEY }, signal: AbortSignal.timeout(20000)
         });
         const data = await upstream.json().catch(() => ({}));
         if (!upstream.ok || !data.success || !data.qrImage) {
@@ -685,7 +687,7 @@ app.post('/request-pairing', async (req, res) => {
       const server = SERVER_LIST.find(x => String(x.url).replace(/\/+$/, '') === base);
       const capacity = Math.max(1, Number(server && server.capacity || CONFIGURED_SLOTS_PER_SERVER));
       try {
-        const d = await fetchFromEngine(base, '/api/count', { signal: AbortSignal.timeout(10000) });
+        const d = await fetchFromEngine(base, '/api/count', { signal: AbortSignal.timeout(15000) });
         return { base, total: Math.max(0, Number(d.total ?? d.count ?? 0) || 0), capacity, healthy: true };
       } catch (error) {
         return { base, total: 0, capacity, healthy: false, error: error.message || 'Health check failed' };
@@ -697,11 +699,15 @@ app.post('/request-pairing', async (req, res) => {
       .map(x => x.base);
     if (!orderedEngines.length) {
       const allDown = counts.every(x => !x.healthy);
-      return res.status(allDown ? 502 : 409).json({
-        success: false,
-        code: allDown ? 'ENGINES_UNAVAILABLE' : 'NO_SERVER_CAPACITY',
-        error: allDown ? 'Neither KING MD engine is reachable using the configured bridge key.' : 'Both KING MD servers are at their 25-slot capacity.'
-      });
+      if (!allDown) {
+        return res.status(409).json({
+          success: false, code: 'NO_SERVER_CAPACITY',
+          error: 'Both KING MD servers are at their 25-slot capacity.'
+        });
+      }
+      // Render free instances can take longer than a short health probe to wake.
+      // Give the real pairing endpoint one bounded attempt on each configured host.
+      orderedEngines = ENGINE_URLS.slice();
     }
 
     let upstream = null;
@@ -715,7 +721,7 @@ app.post('/request-pairing', async (req, res) => {
           method: 'POST',
           headers: { 'content-type': 'application/json', 'x-pair-bridge-key': PAIR_BRIDGE_KEY },
           body: JSON.stringify({ phoneNumber }),
-          signal: AbortSignal.timeout(40000)
+          signal: AbortSignal.timeout(20000)
         });
         const j = await r.json().catch(() => ({}));
         if (r.status === 409 && j.code === 'ALREADY_CONNECTED') { upstream = r; data = j; usedEngine = base; break; }
@@ -1046,6 +1052,7 @@ app.post('/api/onboarding/complete', upload.single('photo'), (req, res) => {
   const firstName = String(req.body.firstName || '').trim();
   const lastName = String(req.body.lastName || '').trim();
   if (!firstName || !lastName || !slugOK(username)) return res.json({ success: false, error: 'Enter your name and a valid username.' });
+  if (ADMIN_USERNAMES.includes(username.toLowerCase()) && !isOwner(x.email, req.body.phone || '')) return res.status(403).json({ success: false, error: 'That username is reserved.' });
   if (findUsername(username)) return res.json({ success: false, error: 'That username is already taken.' });
   const photoChoice = req.body.photoChoice || 'none';
   let photo = photoChoice === 'provider' ? x.picture : '';
@@ -1072,6 +1079,7 @@ app.post('/api/profile/edit', requireUser, (req, res) => {
   const b = req.body || {};
   const nm = String(b.username || u.username).trim();
   if (!slugOK(nm)) return res.json({ success: false, error: 'Username must be 3–20 letters, numbers or underscores.' });
+  if (ADMIN_USERNAMES.includes(nm.toLowerCase()) && !isOwner(u.email, u.phone)) return res.status(403).json({ success: false, error: 'That username is reserved.' });
   const other = findUsername(nm);
   if (other && other.id !== u.id) return res.json({ success: false, error: 'Username already taken.' });
   u.username = nm;
@@ -1492,14 +1500,26 @@ async function readFleetStatus() {
   return { numbers, bots, ok: true, ms: Date.now() - started };
 }
 
+
 function requireAdminSession(req, res, next) {
-  // The signed JWT retains its admin claim even when Vercel routes a request
-  // to a different serverless instance whose local /tmp user file is empty.
-  if (!req.user || req.user.isAdmin !== true) {
-    return res.status(403).json({ success: false, error: 'Admin only' });
-  }
+  const signedUsername = String(req.user && req.user.username || '').toLowerCase();
+  const signedAdmin = !!(req.user && (
+    req.user.isAdmin === true ||
+    isOwner(req.user.email, req.user.phone) ||
+    ADMIN_USERNAMES.includes(signedUsername)
+  ));
+  if (!signedAdmin) return res.status(403).json({ success: false, error: 'Admin only' });
+
   const account = currentUser(req);
-  req.account = account || { id: req.user.id, username: req.user.username, isAdmin: true, isVerified: true };
+  req.account = account || {
+    id: req.user.id,
+    username: req.user.username || 'admin',
+    email: req.user.email || '',
+    phone: req.user.phone || '',
+    isAdmin: true,
+    isVerified: true,
+    isPremium: true
+  };
   next();
 }
 
@@ -1720,7 +1740,7 @@ app.get('/api/admin/monitoring', requireAdminSession, adminOnly, async (req, res
   }
 });
 
-app.post('/api/admin/monitoring/purge-dead', requireUser, adminOnly, async (req, res) => {
+app.post('/api/admin/monitoring/purge-dead', requireAdminSession, adminOnly, async (req, res) => {
   res.set('Cache-Control', 'no-store, no-cache, must-revalidate');
   res.set('Content-Type', 'application/json; charset=utf-8');
   try {
