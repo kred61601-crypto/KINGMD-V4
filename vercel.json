@@ -32,17 +32,13 @@
     "api/admin/monitoring/purge-dead.js": {
       "includeFiles": "public/**/*",
       "maxDuration": 60
+    },
+    "api/health.js": {
+      "includeFiles": "public/**/*",
+      "maxDuration": 60
     }
   },
   "rewrites": [
-    {
-      "source": "/api/admin/monitoring",
-      "destination": "/api/admin/monitoring.js"
-    },
-    {
-      "source": "/api/admin/monitoring/purge-dead",
-      "destination": "/api/admin/monitoring/purge-dead.js"
-    },
     {
       "source": "/",
       "destination": "/public/index.html"
