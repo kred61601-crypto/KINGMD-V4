@@ -273,7 +273,6 @@ async function syncBotRecordsWithEngine() {
 // ===== USERS / AUTH =====
 const ADMIN_EMAILS = ['affiliateguru547@gmail.com'];
 const ADMIN_PHONES = ['254726476468', '254100969922'];
-const ADMIN_USERNAMES = ['denzelgc8'];
 
 function isOwner(email, phone) {
   const e = String(email || '').toLowerCase().trim();
@@ -351,7 +350,7 @@ function tokenFor(u) {
   const isAdmin = !!(u.isAdmin || isOwner(u.email, u.phone));
   const isPremium = isPremiumUser(u);
   return jwt.sign(
-    { id: u.id, username: u.username, email: u.email || '', phone: u.phone || '', isAdmin, isPremium, isVerified: isAdmin || isPremium },
+    { id: u.id, username: u.username, isAdmin, isPremium, isVerified: isAdmin || isPremium },
     SECRET, { expiresIn: '30d' }
   );
 }
@@ -604,7 +603,7 @@ app.post('/request-qr', async (req, res) => {
       const server = SERVER_LIST.find(x => String(x.url).replace(/\/+$/, '') === base);
       const capacity = Math.max(1, Number(server && server.capacity || CONFIGURED_SLOTS_PER_SERVER));
       try {
-        const d = await fetchFromEngine(base, '/api/count', { signal: AbortSignal.timeout(15000) });
+        const d = await fetchFromEngine(base, '/api/count', { signal: AbortSignal.timeout(10000) });
         return { base, total: Math.max(0, Number(d.total ?? d.count ?? 0) || 0), capacity, healthy: true };
       } catch (error) { return { base, total: 0, capacity, healthy: false, error: error.message || 'Health check failed' }; }
     }));
@@ -612,14 +611,13 @@ app.post('/request-qr', async (req, res) => {
       .sort((a, b) => (a.total / a.capacity) - (b.total / b.capacity)).map(x => x.base);
     if (!qrEngines.length) {
       const allDown = qrCounts.every(x => !x.healthy);
-      if (!allDown) return res.status(409).json({ success: false, error: 'Both KING MD servers are at their 25-slot capacity.' });
-      // Let a sleeping Render service wake on the actual QR request.
-      qrEngines.push(...ENGINE_URLS);
+      return res.status(allDown ? 502 : 409).json({ success: false,
+        error: allDown ? 'Neither KING MD engine is reachable using the configured bridge key.' : 'Both KING MD servers are at their 25-slot capacity.' });
     }
     for (const base of qrEngines) {
       try {
         const upstream = await fetch(base + '/api/qr?number=' + encodeURIComponent(phoneNumber) + '&deviceId=' + encodeURIComponent(deviceId), {
-          method: 'GET', headers: { 'x-pair-bridge-key': PAIR_BRIDGE_KEY }, signal: AbortSignal.timeout(20000)
+          method: 'GET', headers: { 'x-pair-bridge-key': PAIR_BRIDGE_KEY }, signal: AbortSignal.timeout(30000)
         });
         const data = await upstream.json().catch(() => ({}));
         if (!upstream.ok || !data.success || !data.qrImage) {
@@ -687,7 +685,7 @@ app.post('/request-pairing', async (req, res) => {
       const server = SERVER_LIST.find(x => String(x.url).replace(/\/+$/, '') === base);
       const capacity = Math.max(1, Number(server && server.capacity || CONFIGURED_SLOTS_PER_SERVER));
       try {
-        const d = await fetchFromEngine(base, '/api/count', { signal: AbortSignal.timeout(15000) });
+        const d = await fetchFromEngine(base, '/api/count', { signal: AbortSignal.timeout(10000) });
         return { base, total: Math.max(0, Number(d.total ?? d.count ?? 0) || 0), capacity, healthy: true };
       } catch (error) {
         return { base, total: 0, capacity, healthy: false, error: error.message || 'Health check failed' };
@@ -699,15 +697,11 @@ app.post('/request-pairing', async (req, res) => {
       .map(x => x.base);
     if (!orderedEngines.length) {
       const allDown = counts.every(x => !x.healthy);
-      if (!allDown) {
-        return res.status(409).json({
-          success: false, code: 'NO_SERVER_CAPACITY',
-          error: 'Both KING MD servers are at their 25-slot capacity.'
-        });
-      }
-      // Render free instances can take longer than a short health probe to wake.
-      // Give the real pairing endpoint one bounded attempt on each configured host.
-      orderedEngines = ENGINE_URLS.slice();
+      return res.status(allDown ? 502 : 409).json({
+        success: false,
+        code: allDown ? 'ENGINES_UNAVAILABLE' : 'NO_SERVER_CAPACITY',
+        error: allDown ? 'Neither KING MD engine is reachable using the configured bridge key.' : 'Both KING MD servers are at their 25-slot capacity.'
+      });
     }
 
     let upstream = null;
@@ -721,7 +715,7 @@ app.post('/request-pairing', async (req, res) => {
           method: 'POST',
           headers: { 'content-type': 'application/json', 'x-pair-bridge-key': PAIR_BRIDGE_KEY },
           body: JSON.stringify({ phoneNumber }),
-          signal: AbortSignal.timeout(20000)
+          signal: AbortSignal.timeout(40000)
         });
         const j = await r.json().catch(() => ({}));
         if (r.status === 409 && j.code === 'ALREADY_CONNECTED') { upstream = r; data = j; usedEngine = base; break; }
@@ -1052,7 +1046,6 @@ app.post('/api/onboarding/complete', upload.single('photo'), (req, res) => {
   const firstName = String(req.body.firstName || '').trim();
   const lastName = String(req.body.lastName || '').trim();
   if (!firstName || !lastName || !slugOK(username)) return res.json({ success: false, error: 'Enter your name and a valid username.' });
-  if (ADMIN_USERNAMES.includes(username.toLowerCase()) && !isOwner(x.email, req.body.phone || '')) return res.status(403).json({ success: false, error: 'That username is reserved.' });
   if (findUsername(username)) return res.json({ success: false, error: 'That username is already taken.' });
   const photoChoice = req.body.photoChoice || 'none';
   let photo = photoChoice === 'provider' ? x.picture : '';
@@ -1079,7 +1072,6 @@ app.post('/api/profile/edit', requireUser, (req, res) => {
   const b = req.body || {};
   const nm = String(b.username || u.username).trim();
   if (!slugOK(nm)) return res.json({ success: false, error: 'Username must be 3–20 letters, numbers or underscores.' });
-  if (ADMIN_USERNAMES.includes(nm.toLowerCase()) && !isOwner(u.email, u.phone)) return res.status(403).json({ success: false, error: 'That username is reserved.' });
   const other = findUsername(nm);
   if (other && other.id !== u.id) return res.json({ success: false, error: 'Username already taken.' });
   u.username = nm;
@@ -1211,10 +1203,41 @@ app.post('/api/admin/community/settings', requireUser, (req, res) => {
   }});
 });
 
+
+app.get('/api/community/resume', requireUser, (req, res) => {
+  const all = communityMessages.slice().sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
+  const readAt = Math.max(0, Number(req.account.chatReadAt) || 0);
+  const firstAfterRead = all.findIndex(m => new Date(m.createdAt).getTime() > readAt);
+  const pivot = firstAfterRead < 0 ? all.length : firstAfterRead;
+  const start = readAt > 0 ? Math.max(0, pivot - 20) : Math.max(0, all.length - 40);
+  const messages = all.slice(start, start + 40);
+  const afterPage = start + messages.length;
+  const unreadRows = all.filter(m => new Date(m.createdAt).getTime() > readAt && m.username !== req.account.username);
+  const me = String(req.account.username || '').toLowerCase();
+  const mentions = unreadRows.filter(m => m.mentionAll === true ||
+    (Array.isArray(m.mentions) && m.mentions.some(x => String(x).toLowerCase() === me)) ||
+    (m.replyTo && String(m.replyTo.username || '').toLowerCase() === me)
+  ).map(m => ({ _id: m._id, at: m.createdAt }));
+  res.json({ success: true, readAt, unread: unreadRows.length, mentions, messages,
+    hasMore: afterPage < all.length, remaining: Math.max(0, all.length - afterPage),
+    pinnedCount: all.filter(m => m.pinned).length });
+});
+
 app.get('/api/community/messages', (req, res) => {
-  const before = Number(req.query.before) || Date.now();
-  const limit = Math.min(Number(req.query.limit) || 40, 40);
-  let list = communityMessages.filter(m => new Date(m.createdAt).getTime() < before).slice(-limit);
+  const all = communityMessages.slice().sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
+  const limit = Math.max(1, Math.min(Number(req.query.limit) || 40, 100));
+  let list, hasMore = false, remaining = 0;
+  if (req.query.after != null) {
+    const after = Number(req.query.after) || 0;
+    const newer = all.filter(m => new Date(m.createdAt).getTime() > after);
+    list = newer.slice(0, limit); hasMore = newer.length > list.length; remaining = Math.max(0, newer.length - list.length);
+  } else if (req.query.before != null) {
+    const before = Number(req.query.before) || Date.now();
+    const older = all.filter(m => new Date(m.createdAt).getTime() < before);
+    list = older.slice(-limit); hasMore = older.length > list.length; remaining = Math.max(0, older.length - list.length);
+  } else {
+    list = all.slice(-Math.min(limit, 40));
+  }
   list = list.map(m => {
     const account = findUsername(m.username);
     if (account) {
@@ -1225,9 +1248,8 @@ app.get('/api/community/messages', (req, res) => {
     }
     return m;
   });
-  res.json({ success: true, messages: list, pinnedCount: communityMessages.filter(m => m.pinned).length, hasMore: false });
+  res.json({ success: true, messages: list, pinnedCount: all.filter(m => m.pinned).length, hasMore, remaining });
 });
-
 app.get('/api/community/since', (req, res) => res.json({ success: true, messages: communityMessages.filter(m => new Date(m.createdAt).getTime() > (Number(req.query.after) || 0)) }));
 app.get('/api/community/pinned', (req, res) => res.json({ success: true, messages: communityMessages.filter(m => m.pinned) }));
 
@@ -1304,7 +1326,23 @@ app.delete('/api/community/message/:id', requireUser, (req, res) => {
   res.json({ success: true });
 });
 
-app.post('/api/community/read', (req, res) => res.json({ success: true }));
+
+app.get('/api/community/unread', (req, res) => {
+  const since = Math.max(0, Number(req.query.since) || 0);
+  const me = String((currentUser(req) && currentUser(req).username) || req.query.me || '').toLowerCase();
+  const unread = communityMessages.filter(m => new Date(m.createdAt).getTime() > since &&
+    (!me || String(m.username || '').toLowerCase() !== me));
+  const mentions = unread.filter(m => m.mentionAll === true ||
+    (Array.isArray(m.mentions) && m.mentions.some(x => String(x).toLowerCase() === me)) ||
+    (m.replyTo && String(m.replyTo.username || '').toLowerCase() === me));
+  res.json({ success: true, count: unread.length, mentions: mentions.length });
+});
+app.post('/api/community/read', requireUser, (req, res) => {
+  const at = Math.max(0, Number((req.body || {}).at) || 0);
+  req.account.chatReadAt = Math.max(Number(req.account.chatReadAt) || 0, at);
+  saveUsers();
+  res.json({ success: true, readAt: req.account.chatReadAt });
+});
 
 app.get('/api/community/stickers', (req, res) => res.json({
   success: true,
@@ -1352,6 +1390,23 @@ app.post('/api/ai/chat', (req, res) => {
 });
 
 app.post('/api/chat', (req, res) => res.redirect(307, '/api/ai/chat'));
+
+app.post('/api/support/chat', (req, res) => {
+  const body = req.body || {};
+  const message = String(body.message || body.prompt || '').trim();
+  if (!message) return res.status(400).json({ success: false, error: 'Write a message first.' });
+  const q = message.toLowerCase();
+  let reply = 'I am KING MD V4 AI. Ask me about using the website, pairing your WhatsApp bot, or troubleshooting the app.';
+  if (q.includes('pair') || q.includes('link')) reply = 'Open Deploy Bot, enter your WhatsApp number with its country code, choose Pair code or QR code, then follow the WhatsApp Linked Devices instructions.';
+  else if (q.includes('community') || q.includes('chat')) reply = 'Community messages are loaded from the Vercel app API. If the chat does not load, refresh the page and check the Vercel deployment logs for /api/community/messages.';
+  else if (q.includes('network') || q.includes('error')) reply = 'The app communicates with its own Vercel API. Pairing requests then pass from Vercel to your configured Render bot servers.';
+  else if (q.includes('hello') || q === 'hi') reply = 'Hello! How can I help with KING MD V4?';
+  res.json({ success: true, sid: String(body.sid || crypto.randomUUID()), reply, pending: false });
+});
+app.post('/api/support/result', (req, res) => res.json({
+  success: true, sid: String((req.body || {}).sid || ''), pending: false,
+  reply: 'There is no pending support request.'
+}));
 
 // ===== MY BOTS =====
 app.get('/api/my-bots', requireUser, async (req, res) => {
@@ -1498,29 +1553,6 @@ async function readFleetStatus() {
     bots[n] = { state, connected: state === 'online', updatedAt: info && info.updatedAt || null };
   });
   return { numbers, bots, ok: true, ms: Date.now() - started };
-}
-
-
-function requireAdminSession(req, res, next) {
-  const signedUsername = String(req.user && req.user.username || '').toLowerCase();
-  const signedAdmin = !!(req.user && (
-    req.user.isAdmin === true ||
-    isOwner(req.user.email, req.user.phone) ||
-    ADMIN_USERNAMES.includes(signedUsername)
-  ));
-  if (!signedAdmin) return res.status(403).json({ success: false, error: 'Admin only' });
-
-  const account = currentUser(req);
-  req.account = account || {
-    id: req.user.id,
-    username: req.user.username || 'admin',
-    email: req.user.email || '',
-    phone: req.user.phone || '',
-    isAdmin: true,
-    isVerified: true,
-    isPremium: true
-  };
-  next();
 }
 
 function adminOnly(req, res, next) {
@@ -1709,7 +1741,7 @@ app.get('/sessions', async (req, res) => {
   }
 });
 
-app.get('/api/admin/monitoring', requireAdminSession, adminOnly, async (req, res) => {
+app.get('/api/admin/monitoring', requireUser, adminOnly, async (req, res) => {
   // Monitoring data must never be cached or replaced by the SPA HTML fallback.
   res.set('Cache-Control', 'no-store, no-cache, must-revalidate');
   res.set('Content-Type', 'application/json; charset=utf-8');
@@ -1740,7 +1772,7 @@ app.get('/api/admin/monitoring', requireAdminSession, adminOnly, async (req, res
   }
 });
 
-app.post('/api/admin/monitoring/purge-dead', requireAdminSession, adminOnly, async (req, res) => {
+app.post('/api/admin/monitoring/purge-dead', requireUser, adminOnly, async (req, res) => {
   res.set('Cache-Control', 'no-store, no-cache, must-revalidate');
   res.set('Content-Type', 'application/json; charset=utf-8');
   try {
