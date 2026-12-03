@@ -12818,7 +12818,7 @@ async _doPair() {
       const raw = await res.text();
       let d;
       try { d = raw ? JSON.parse(raw) : {}; }
-      catch (_) { throw new Error(`Monitoring API returned non-JSON (HTTP ${res.status}). Check that this domain is deployed from the KINGMD-V4-main project root.`); }
+      catch (_) { const type = res.headers.get('content-type') || 'unknown content type'; const preview = raw.replace(/\s+/g, ' ').slice(0, 100); throw new Error(`Monitoring API returned non-JSON (HTTP ${res.status}, ${type}). Response: ${preview || '(empty)'}`); }
       if (!res.ok || !d.success) throw new Error(d.error || `Monitoring API failed (HTTP ${res.status})`);
       this._monitoringDead = d.dead;
       const card = (label, value, color, onclick) => `<div style="background:var(--bgg);border:1px solid var(--bd);border-radius:10px;padding:.8rem;text-align:center${onclick ? ';cursor:pointer' : ''}"${onclick ? ` onclick="${onclick}"` : ''}>
