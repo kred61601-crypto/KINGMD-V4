@@ -24,6 +24,14 @@
     "api/auth/reset-password.js": {
       "includeFiles": "public/**/*",
       "maxDuration": 60
+    },
+    "api/admin/monitoring.js": {
+      "includeFiles": "public/**/*",
+      "maxDuration": 60
+    },
+    "api/admin/monitoring/purge-dead.js": {
+      "includeFiles": "public/**/*",
+      "maxDuration": 60
     }
   },
   "rewrites": [
